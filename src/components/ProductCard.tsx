@@ -18,6 +18,7 @@ export function ProductCard({
   onSelect,
 }: ProductCardProps) {
   const [imgError, setImgError] = useState(false);
+  const installmentAmount = Math.round(product.price / 4);
 
   return (
     <article className="group flex flex-col">
@@ -47,7 +48,6 @@ export function ProductCard({
           )}
         </button>
 
-        {/* Wishlist toggle button (40px+ hitbox) */}
         <button
           type="button"
           onClick={(e) => {
@@ -70,7 +70,6 @@ export function ProductCard({
         </button>
       </div>
 
-      {/* Clean unboxed metadata */}
       <button
         type="button"
         onClick={() => onSelect(product)}
@@ -81,13 +80,12 @@ export function ProductCard({
         </h3>
         <p className="mt-0.5 line-clamp-1 text-[12px] text-[#51463F]">
           {product.colorName}
-          <span aria-hidden="true" className="mx-1.5 text-[#A99A8B]">
-            ·
-          </span>
-          {product.detailNote}
         </p>
         <p className="tabular-persian mt-1.5 text-[14px] font-semibold text-[#302722] sm:text-[15px]">
           {formatToman(product.price)}
+        </p>
+        <p className="tabular-persian mt-0.5 line-clamp-1 text-[11px] text-[#51463F]">
+          ۴ قسط ماهانه {formatToman(installmentAmount)}
         </p>
       </button>
     </article>

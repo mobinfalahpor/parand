@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { HERO_SLIDES } from '../data/catalog';
+import type { CategoryId } from '../types';
 import { toPersianDigits } from '../utils/format';
 
 interface HeroCarouselProps {
-  onNavigateSection: (section: 'new-arrivals' | 'best-sellers' | 'editorial') => void;
+  onSelectCategory: (category: CategoryId) => void;
 }
 
-export function HeroCarousel({ onNavigateSection }: HeroCarouselProps) {
+export function HeroCarousel({ onSelectCategory }: HeroCarouselProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const [imageErrors, setImageErrors] = useState<Record<string, boolean>>({});
@@ -42,13 +43,9 @@ export function HeroCarousel({ onNavigateSection }: HeroCarouselProps) {
       return;
     }
     const deltaX = e.changedTouches[0].clientX - touchStartX.current;
-    // In RTL, swiping right advances intuitively or left goes next
     if (Math.abs(deltaX) > 48) {
-      if (deltaX > 0) {
-        goToNext();
-      } else {
-        goToPrev();
-      }
+      if (deltaX > 0) goToNext();
+      else goToPrev();
     }
     touchStartX.current = null;
     setIsPaused(false);
@@ -58,15 +55,14 @@ export function HeroCarousel({ onNavigateSection }: HeroCarouselProps) {
 
   return (
     <section
-      aria-label="بنر اصلی کلکسیون پرند استایل"
+      aria-label="بنر اصلی کالکشن جدید پرند استایل"
       className="relative w-full overflow-hidden bg-[#E9DED2] pt-14 lg:pt-16"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
-      <div className="relative h-[calc(88svh-56px)] min-h-[500px] max-h-[700px] w-full lg:h-[640px]">
-        {/* Slide Backgrounds */}
+      <div className="relative h-[calc(78svh-56px)] min-h-[420px] max-h-[620px] w-full lg:h-[540px]">
         {HERO_SLIDES.map((slide, index) => {
           const isActive = index === activeIndex;
           const hasError = imageErrors[slide.id];
@@ -83,7 +79,7 @@ export function HeroCarousel({ onNavigateSection }: HeroCarouselProps) {
               ) : (
                 <img
                   src={slide.image}
-                  alt={slide.subtitle}
+                  alt={slide.headline}
                   referrerPolicy="no-referrer"
                   onError={() =>
                     setImageErrors((prev) => ({ ...prev, [slide.id]: true }))
@@ -91,7 +87,6 @@ export function HeroCarousel({ onNavigateSection }: HeroCarouselProps) {
                   className={`h-full w-full object-cover transition-transform duration-[1200ms] ease-out ${slide.imageClass}`}
                 />
               )}
-              {/* Measured warm ivory scrim so Espresso typography remains effortless to read */}
               <div
                 className={`absolute inset-0 ${
                   index === 1
@@ -103,33 +98,29 @@ export function HeroCarousel({ onNavigateSection }: HeroCarouselProps) {
           );
         })}
 
-        {/* Slide Copy & Primary CTA */}
+        {/* Direct heading only — zero slogans */}
         <div className="relative z-10 mx-auto flex h-full max-w-[1280px] flex-col items-center justify-end px-6 pb-14 text-center lg:items-start lg:justify-center lg:px-10 lg:pb-0 lg:text-right">
           <div
             key={activeSlide.id}
             className="animate-fade-slide-up flex max-w-xl flex-col items-center lg:items-start"
           >
-            <p className="mb-3 text-[14px] font-medium tracking-wide text-[#51463F] sm:text-[15px]">
-              {activeSlide.subtitle}
-            </p>
-            <h1 className="text-balance text-[34px] font-semibold leading-[1.32] text-[#302722] sm:text-[42px] lg:text-[52px] lg:leading-[1.24]">
+            <h1 className="text-balance text-[34px] font-semibold leading-[1.3] text-[#302722] sm:text-[42px] lg:text-[52px]">
               {activeSlide.headline}
             </h1>
             <button
               type="button"
-              onClick={() => onNavigateSection(activeSlide.targetSection)}
-              className="mt-8 inline-flex min-h-[48px] items-center justify-center whitespace-nowrap shrink-0 rounded-full bg-[#302722] px-9 py-3 text-[14px] font-medium text-[#F1E8DE] transition-[background-color,transform] duration-200 hover:bg-[#51463F] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#302722] focus-visible:ring-offset-2 focus-visible:ring-offset-[#F1E8DE]"
+              onClick={() => onSelectCategory(activeSlide.targetCategory)}
+              className="mt-7 inline-flex min-h-[48px] items-center justify-center whitespace-nowrap shrink-0 rounded-full bg-[#302722] px-9 py-3 text-[14px] font-medium text-[#F1E8DE] transition-[background-color,transform] duration-200 hover:bg-[#51463F] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#302722] focus-visible:ring-offset-2 focus-visible:ring-offset-[#F1E8DE]"
             >
               {activeSlide.ctaLabel}
             </button>
           </div>
         </div>
 
-        {/* Three minimal carousel indicators */}
         <div
           className="absolute inset-x-0 bottom-5 z-20 flex items-center justify-center gap-2.5 lg:bottom-8"
           role="tablist"
-          aria-label="اسلایدهای کلکسیون"
+          aria-label="اسلایدهای کالکشن"
         >
           {HERO_SLIDES.map((slide, index) => {
             const isActive = index === activeIndex;
@@ -139,7 +130,7 @@ export function HeroCarousel({ onNavigateSection }: HeroCarouselProps) {
                 type="button"
                 role="tab"
                 aria-selected={isActive}
-                aria-label={`اسلاید ${toPersianDigits(index + 1)}: ${slide.headline}`}
+                aria-label={`اسلاید ${toPersianDigits(index + 1)}: ${slide.ctaLabel}`}
                 onClick={() => setActiveIndex(index)}
                 className="group flex min-h-[32px] min-w-[32px] items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#302722]"
               >

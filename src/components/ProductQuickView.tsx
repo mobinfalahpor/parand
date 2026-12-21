@@ -30,6 +30,8 @@ export function ProductQuickView({
 
   if (!product) return null;
 
+  const installment = Math.round(product.price / 4);
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6"
@@ -44,14 +46,11 @@ export function ProductQuickView({
         className="animate-fade-in fixed inset-0 bg-[#302722]/50 backdrop-blur-[2px]"
       />
 
-      {/* Bottom sheet on mobile / Centered editorial modal on desktop */}
       <div className="animate-sheet-up relative z-10 flex max-h-[90svh] w-full max-w-[780px] flex-col overflow-hidden rounded-t-3xl bg-[#F1E8DE] text-[#302722] sm:flex-row sm:rounded-2xl">
-        {/* Mobile grab handle */}
         <div className="flex justify-center pt-2.5 pb-1 sm:hidden">
           <span className="h-1 w-10 rounded-full bg-[#CDB9A8]" aria-hidden="true" />
         </div>
 
-        {/* Close button */}
         <button
           type="button"
           onClick={onClose}
@@ -61,8 +60,7 @@ export function ProductQuickView({
           <X className="h-5 w-5" strokeWidth={1.35} />
         </button>
 
-        {/* Image */}
-        <div className="relative h-[280px] w-full shrink-0 overflow-hidden bg-[#E9DED2] sm:h-auto sm:w-[48%]">
+        <div className="relative h-[270px] w-full shrink-0 overflow-hidden bg-[#E9DED2] sm:h-auto sm:w-[48%]">
           <img
             src={product.image}
             alt={product.name}
@@ -73,7 +71,6 @@ export function ProductQuickView({
           />
         </div>
 
-        {/* Details */}
         <div className="flex flex-1 flex-col justify-between overflow-y-auto px-6 py-5 sm:p-8">
           <div>
             <p className="text-[12px] text-[#51463F]">
@@ -89,17 +86,33 @@ export function ProductQuickView({
             <p className="tabular-persian mt-2 text-[18px] font-semibold text-[#302722]">
               {formatToman(product.price)}
             </p>
+            <p className="tabular-persian mt-1 text-[12px] text-[#51463F]">
+              خرید قسطی با ترب‌پی و دیجی‌پی: ۴ قسط ماهانه {formatToman(installment)}
+            </p>
 
             <p className="mt-4 text-[14px] leading-relaxed text-[#51463F]">
               {product.description}
             </p>
 
-            <p className="mt-3 text-[12px] text-[#51463F]">
-              جنس پارچه: <span className="text-[#302722]">{product.fabric}</span>
-            </p>
+            {/* Factual spec list */}
+            <dl className="mt-4 grid grid-cols-3 gap-x-3 gap-y-2 border-t border-[#DCCABB] pt-4 text-[12px]">
+              <div>
+                <dt className="text-[#A99A8B]">رنگ</dt>
+                <dd className="mt-0.5 font-medium text-[#302722]">{product.colorName}</dd>
+              </div>
+              <div>
+                <dt className="text-[#A99A8B]">قد کار</dt>
+                <dd className="tabular-persian mt-0.5 font-medium text-[#302722]">
+                  {product.lengthInfo}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[#A99A8B]">فرم تن‌خور</dt>
+                <dd className="mt-0.5 font-medium text-[#302722]">{product.fitInfo}</dd>
+              </div>
+            </dl>
 
-            {/* Size selector */}
-            <div className="mt-6">
+            <div className="mt-5">
               <div className="mb-2.5 flex items-center justify-between">
                 <span className="text-[13px] font-medium text-[#302722]">
                   انتخاب سایز
@@ -137,8 +150,7 @@ export function ProductQuickView({
             </div>
           </div>
 
-          {/* Actions */}
-          <div className="mt-7 flex items-center gap-2.5">
+          <div className="mt-6 flex items-center gap-2.5">
             <button
               type="button"
               onClick={() => {

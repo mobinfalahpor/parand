@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BrandBenefits } from './components/BrandBenefits';
 import { CartDrawer } from './components/CartDrawer';
 import { CategorySection } from './components/CategorySection';
-import { EditorialBanner } from './components/EditorialBanner';
+import { CheckoutModal } from './components/CheckoutModal';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
 import { HeroCarousel } from './components/HeroCarousel';
@@ -18,7 +18,9 @@ import type {
   InfoModalType,
   Product,
   ProductSize,
+  SortOption,
 } from './types';
+import { toPersianDigits } from './utils/format';
 
 const STORAGE_WISHLIST_KEY = 'noire_wishlist_v1';
 const STORAGE_CART_KEY = 'noire_cart_v1';
@@ -35,6 +37,7 @@ function readStoredJson<T>(key: string, fallback: T): T {
 
 export default function App() {
   const [selectedCategory, setSelectedCategory] = useState<CategoryId>('all');
+  const [sortBy, setSortBy] = useState<SortOption>('newest');
   const [wishlistOnly, setWishlistOnly] = useState(false);
   const [wishlistIds, setWishlistIds] = useState<string[]>(() =>
     readStoredJson<string[]>(STORAGE_WISHLIST_KEY, [])
@@ -46,6 +49,7 @@ export default function App() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isCartOpen, setIsCartOpen] = useState(false);
+  const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [activeProduct, setActiveProduct] = useState<Product | null>(null);
   const [infoModal, setInfoModal] = useState<InfoModalType>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -67,9 +71,13 @@ export default function App() {
     }
   }, [cartItems]);
 
-  // Lock body scroll when any modal/drawer is open
   const hasOverlay =
-    isMenuOpen || isSearchOpen || isCartOpen || Boolean(activeProduct) || Boolean(infoModal);
+    isMenuOpen ||
+    isSearchOpen ||
+    isCartOpen ||
+    isCheckoutOpen ||
+    Boolean(activeProduct) ||
+    Boolean(infoModal);
 
   useEffect(() => {
     if (!hasOverlay) return;
@@ -78,6 +86,7 @@ export default function App() {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (infoModal) setInfoModal(null);
+        else if (isCheckoutOpen) setIsCheckoutOpen(false);
         else if (activeProduct) setActiveProduct(null);
         else if (isCartOpen) setIsCartOpen(false);
         else if (isSearchOpen) setIsSearchOpen(false);
@@ -89,7 +98,7 @@ export default function App() {
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [hasOverlay, infoModal, activeProduct, isCartOpen, isSearchOpen, isMenuOpen]);
+  }, [hasOverlay, infoModal, isCheckoutOpen, activeProduct, isCartOpen, isSearchOpen, isMenuOpen]);
 
   const showToast = useCallback((message: string) => {
     if (toastTimerRef.current) {
@@ -186,7 +195,7 @@ export default function App() {
     (category: CategoryId) => {
       setWishlistOnly(false);
       setSelectedCategory(category);
-      scrollToSection('new-arrivals');
+      scrollToSection('collection');
     },
     [scrollToSection]
   );
@@ -194,7 +203,7 @@ export default function App() {
   const handleOpenWishlist = useCallback(() => {
     setSelectedCategory('all');
     setWishlistOnly(true);
-    scrollToSection('new-arrivals');
+    scrollToSection('collection');
   }, [scrollToSection]);
 
   const cartCount = useMemo(
@@ -202,31 +211,38 @@ export default function App() {
     [cartItems]
   );
 
-  const newArrivalsProducts = useMemo(() => {
+  const visibleProducts = useMemo(() => {
+    let list = [...PRODUCTS];
     if (wishlistOnly) {
-      return PRODUCTS.filter((p) => wishlistIds.includes(p.id));
+      list = list.filter((p) => wishlistIds.includes(p.id));
+    } else if (selectedCategory !== 'all') {
+      list = list.filter((p) => p.category === selectedCategory);
     }
-    if (selectedCategory !== 'all') {
-      return PRODUCTS.filter((p) => p.category === selectedCategory);
-    }
-    return PRODUCTS.filter((p) => p.collection === 'new');
-  }, [selectedCategory, wishlistOnly, wishlistIds]);
 
-  const bestSellersProducts = useMemo(
-    () => PRODUCTS.filter((p) => p.collection === 'bestseller'),
-    []
-  );
+    if (sortBy === 'price-asc') {
+      list.sort((a, b) => a.price - b.price);
+    } else if (sortBy === 'price-desc') {
+      list.sort((a, b) => b.price - a.price);
+    }
+    return list;
+  }, [selectedCategory, wishlistOnly, wishlistIds, sortBy]);
 
   const activeCategoryLabel =
     selectedCategory === 'all'
       ? null
       : CATEGORIES.find((c) => c.id === selectedCategory)?.title ?? null;
 
-  const newArrivalsHeading = wishlistOnly
-    ? 'علاقه‌مندی‌های شما'
+  const sectionHeading = wishlistOnly
+    ? 'علاقه‌مندی‌ها'
     : activeCategoryLabel
       ? activeCategoryLabel
-      : 'جدیدترین‌ها';
+      : 'کالکشن جدید';
+
+  const sortOptions: { id: SortOption; label: string }[] = [
+    { id: 'newest', label: 'جدیدترین' },
+    { id: 'price-asc', label: 'ارزان‌ترین' },
+    { id: 'price-desc', label: 'گران‌ترین' },
+  ];
 
   return (
     <div className="min-h-screen bg-[#F1E8DE] text-[#302722]">
@@ -244,46 +260,76 @@ export default function App() {
       />
 
       <main>
-        {/* 2. Hero Section */}
-        <HeroCarousel onNavigateSection={scrollToSection} />
+        {/* Hero: کالکشن جدید only */}
+        <HeroCarousel onSelectCategory={handleSelectCategory} />
 
-        {/* 3. Category Section */}
+        {/* Categories */}
         <CategorySection
           selectedCategory={selectedCategory}
           onSelectCategory={handleSelectCategory}
         />
 
-        {/* 4. New Arrivals (also shows active category or wishlist filter) */}
+        {/* Single unified New Collection grid (12 products) */}
         <section
-          id="new-arrivals"
-          aria-labelledby="new-arrivals-heading"
-          className="mx-auto max-w-[1280px] px-4 py-10 sm:px-6 lg:px-10 lg:py-16"
+          id="collection"
+          aria-labelledby="collection-heading"
+          className="mx-auto max-w-[1280px] px-4 pb-16 pt-4 sm:px-6 lg:px-10 lg:pb-24"
         >
-          <div className="mb-7 flex items-end justify-between gap-4 lg:mb-10">
-            <div>
+          <div className="mb-6 flex flex-col gap-4 border-b border-[#DCCABB] pb-4 sm:flex-row sm:items-end sm:justify-between lg:mb-8">
+            <div className="flex items-baseline gap-2.5">
               <h2
-                id="new-arrivals-heading"
+                id="collection-heading"
                 className="text-[22px] font-semibold leading-tight text-[#302722] sm:text-[26px]"
               >
-                {newArrivalsHeading}
+                {sectionHeading}
               </h2>
+              <span className="tabular-persian text-[13px] text-[#51463F]">
+                ({toPersianDigits(visibleProducts.length)})
+              </span>
             </div>
 
-            {(wishlistOnly || selectedCategory !== 'all') && (
-              <button
-                type="button"
-                onClick={() => {
-                  setWishlistOnly(false);
-                  setSelectedCategory('all');
-                }}
-                className="whitespace-nowrap shrink-0 text-[13px] font-medium text-[#51463F] underline underline-offset-4 transition-colors hover:text-[#302722] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#302722]"
+            <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
+              <div
+                className="inline-flex items-center gap-1 rounded-full bg-[#E9DED2] p-1"
+                role="group"
+                aria-label="مرتب‌سازی محصولات"
               >
-                بازگشت به همه
-              </button>
-            )}
+                {sortOptions.map((opt) => {
+                  const active = sortBy === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setSortBy(opt.id)}
+                      aria-pressed={active}
+                      className={`whitespace-nowrap shrink-0 rounded-full px-3.5 py-1.5 text-[12px] font-medium transition-colors ${
+                        active
+                          ? 'bg-[#302722] text-[#F1E8DE]'
+                          : 'text-[#51463F] hover:text-[#302722]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {(wishlistOnly || selectedCategory !== 'all') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWishlistOnly(false);
+                    setSelectedCategory('all');
+                  }}
+                  className="whitespace-nowrap shrink-0 text-[13px] font-medium text-[#51463F] underline underline-offset-4 transition-colors hover:text-[#302722]"
+                >
+                  نمایش همه
+                </button>
+              )}
+            </div>
           </div>
 
-          {newArrivalsProducts.length === 0 ? (
+          {visibleProducts.length === 0 ? (
             <div className="rounded-2xl border border-[#DCCABB] bg-[#E9DED2]/55 px-6 py-14 text-center">
               <p className="text-[15px] font-medium text-[#302722]">
                 {wishlistOnly
@@ -298,12 +344,12 @@ export default function App() {
                 }}
                 className="mt-5 min-h-[44px] rounded-full bg-[#302722] px-7 text-[13px] font-medium text-[#F1E8DE] transition-colors hover:bg-[#51463F]"
               >
-                مشاهده جدیدترین‌ها
+                مشاهده کالکشن جدید
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-x-3.5 gap-y-7 sm:gap-x-5 sm:gap-y-8 lg:grid-cols-4 lg:gap-x-6 lg:gap-y-10">
-              {newArrivalsProducts.map((product) => (
+            <div className="grid grid-cols-2 gap-x-3.5 gap-y-8 sm:gap-x-5 sm:gap-y-9 lg:grid-cols-4 lg:gap-x-6 lg:gap-y-11">
+              {visibleProducts.map((product) => (
                 <ProductCard
                   key={product.id}
                   product={product}
@@ -316,45 +362,14 @@ export default function App() {
           )}
         </section>
 
-        {/* 5. Editorial Banner */}
-        <EditorialBanner onDiscover={() => scrollToSection('best-sellers')} />
-
-        {/* 6. Best Sellers */}
-        <section
-          id="best-sellers"
-          aria-labelledby="best-sellers-heading"
-          className="mx-auto max-w-[1280px] px-4 py-12 sm:px-6 lg:px-10 lg:py-20"
-        >
-          <div className="mb-7 flex items-end justify-between gap-4 lg:mb-10">
-            <h2
-              id="best-sellers-heading"
-              className="text-[22px] font-semibold leading-tight text-[#302722] sm:text-[26px]"
-            >
-              محبوب‌ترین‌ها
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-2 gap-x-3.5 gap-y-7 sm:gap-x-5 sm:gap-y-8 lg:grid-cols-4 lg:gap-x-6 lg:gap-y-10">
-            {bestSellersProducts.map((product) => (
-              <ProductCard
-                key={product.id}
-                product={product}
-                isWishlisted={wishlistIds.includes(product.id)}
-                onToggleWishlist={handleToggleWishlist}
-                onSelect={setActiveProduct}
-              />
-            ))}
-          </div>
-        </section>
-
-        {/* 7. Brand Benefits */}
+        {/* Store Services */}
         <BrandBenefits onOpenSizeGuide={() => setInfoModal('size-guide')} />
       </main>
 
-      {/* 8. Footer */}
+      {/* Footer with Demo eNAMAD, TorobPay, DigiPay Badges */}
       <Footer onOpenInfo={setInfoModal} onShowToast={showToast} />
 
-      {/* Interactive Overlays */}
+      {/* Overlays */}
       <MenuDrawer
         isOpen={isMenuOpen}
         wishlistCount={wishlistIds.length}
@@ -388,7 +403,18 @@ export default function App() {
         onBrowseProducts={() => {
           setWishlistOnly(false);
           setSelectedCategory('all');
-          scrollToSection('new-arrivals');
+          scrollToSection('collection');
+        }}
+        onProceedToCheckout={() => setIsCheckoutOpen(true)}
+      />
+
+      <CheckoutModal
+        isOpen={isCheckoutOpen}
+        items={cartItems}
+        onClose={() => setIsCheckoutOpen(false)}
+        onOrderSuccess={() => {
+          setCartItems([]);
+          showToast('سفارش آزمایشی ثبت شد.');
         }}
       />
 
@@ -403,7 +429,6 @@ export default function App() {
 
       <InfoModal type={infoModal} onClose={() => setInfoModal(null)} />
 
-      {/* Minimal Toast Notification */}
       {toast && (
         <div
           role="status"

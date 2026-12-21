@@ -2,14 +2,24 @@ export type CategoryId = 'all' | 'dress' | 'blouse' | 'trousers' | 'coat';
 
 export type ProductSize = '۳۶' | '۳۸' | '۴۰' | '۴۲';
 
-export type CollectionTag = 'new' | 'bestseller';
+export type SortOption = 'newest' | 'price-asc' | 'price-desc';
 
-export type InfoModalType = 'about' | 'faq' | 'terms' | 'contact' | 'size-guide' | null;
+export type PaymentMethod = 'bank' | 'torobpay' | 'digipay';
+
+export type InfoModalType =
+  | 'about'
+  | 'faq'
+  | 'terms'
+  | 'contact'
+  | 'size-guide'
+  | 'badge-enamad'
+  | 'badge-torobpay'
+  | 'badge-digipay'
+  | null;
 
 export interface CategoryItem {
   id: Exclude<CategoryId, 'all'>;
   title: string;
-  subtitle: string;
 }
 
 export interface Product {
@@ -20,11 +30,10 @@ export interface Product {
   price: number;
   image: string;
   imageFocusClass?: string;
-  fabric: string;
   colorName: string;
+  lengthInfo: string;
+  fitInfo: string;
   description: string;
-  detailNote: string;
-  collection: CollectionTag;
   sizes: ProductSize[];
   available: boolean;
 }
@@ -32,9 +41,8 @@ export interface Product {
 export interface HeroSlide {
   id: string;
   headline: string;
-  subtitle: string;
   ctaLabel: string;
-  targetSection: 'new-arrivals' | 'best-sellers' | 'editorial';
+  targetCategory: CategoryId;
   image: string;
   imageClass: string;
 }

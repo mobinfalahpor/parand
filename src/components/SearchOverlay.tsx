@@ -36,7 +36,7 @@ export function SearchOverlay({
     if (!normalized) return [];
     return PRODUCTS.filter((p) => {
       const haystack = normalizePersianText(
-        `${p.name} ${p.categoryLabel} ${p.fabric} ${p.colorName} ${p.detailNote}`
+        `${p.name} ${p.categoryLabel} ${p.colorName} ${p.fitInfo}`
       );
       return haystack.includes(normalized);
     });
@@ -67,7 +67,7 @@ export function SearchOverlay({
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="نام لباس، جنس پارچه یا رنگ را جستجو کنید..."
+              placeholder="نام لباس یا رنگ را جستجو کنید..."
               aria-label="جستجوی محصول"
               className="w-full bg-transparent text-[15px] text-[#302722] placeholder:text-[#A99A8B] focus:outline-none sm:text-[16px]"
             />
@@ -108,7 +108,7 @@ export function SearchOverlay({
                     {cat.title}
                   </button>
                 ))}
-                {['ابریشم', 'لینن', 'اسپرسو'].map((term) => (
+                {['اسپرسو', 'شنی', 'عاجی'].map((term) => (
                   <button
                     key={term}
                     type="button"

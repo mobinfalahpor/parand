@@ -1,4 +1,4 @@
-import { BadgeCheck, Ruler, ShieldCheck, Truck } from 'lucide-react';
+import { RefreshCw, Ruler, ShieldCheck, Truck } from 'lucide-react';
 
 interface BrandBenefitsProps {
   onOpenSizeGuide: () => void;
@@ -9,28 +9,28 @@ export function BrandBenefits({ onOpenSizeGuide }: BrandBenefitsProps) {
     {
       id: 'shipping',
       title: 'ارسال سریع',
-      desc: 'ارسال اکسپرس تهران و سراسر کشور',
+      desc: 'تهران و سراسر کشور',
       icon: Truck,
       action: null,
     },
     {
       id: 'payment',
       title: 'پرداخت امن',
-      desc: 'درگاه مطمئن و رمزنگاری‌شده',
+      desc: 'نقدی، ترب‌پی و دیجی‌پی',
       icon: ShieldCheck,
       action: null,
     },
     {
-      id: 'quality',
-      title: 'ضمانت کیفیت',
-      desc: 'الیاف طبیعی و دوخت استاندارد',
-      icon: BadgeCheck,
+      id: 'exchange',
+      title: 'تعویض سایز',
+      desc: 'تا ۷ روز پس از تحویل',
+      icon: RefreshCw,
       action: null,
     },
     {
       id: 'size',
       title: 'راهنمای سایز',
-      desc: 'مشاهده جدول دقیق اندازه‌گیری',
+      desc: 'جدول اندازه‌گیری',
       icon: Ruler,
       action: onOpenSizeGuide,
     },
@@ -38,7 +38,7 @@ export function BrandBenefits({ onOpenSizeGuide }: BrandBenefitsProps) {
 
   return (
     <section
-      aria-label="مزایای خرید از پرند استایل"
+      aria-label="خدمات فروشگاه پرند استایل"
       className="border-t border-[#DCCABB] bg-[#E9DED2]/55"
     >
       <div className="mx-auto max-w-[1280px] px-4 py-12 sm:px-6 lg:px-10 lg:py-16">

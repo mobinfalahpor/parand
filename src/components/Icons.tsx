@@ -161,3 +161,62 @@ export function PinterestIcon({ className = 'w-5 h-5' }: IconProps) {
     </svg>
   );
 }
+
+export function EnamadBadgeIcon({ className = 'w-8 h-8' }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 40 40"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.3"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M20 4L33 9.5v9.8c0 8.2-5.4 14.2-13 16.7C12.4 33.5 7 27.5 7 19.3V9.5L20 4z" />
+      <path d="M20 11.2l1.6 3.5 3.8.5-2.8 2.6.7 3.8-3.3-1.8-3.3 1.8.7-3.8-2.8-2.6 3.8-.5L20 11.2z" />
+      <path d="M15.5 26.5h9" />
+    </svg>
+  );
+}
+
+export function TorobPayBadgeIcon({ className = 'w-8 h-8' }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 40 40"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.3"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <rect x="6" y="10" width="28" height="20" rx="4" />
+      <path d="M6 16h28" />
+      <path d="M11 23h7" />
+      <circle cx="28" cy="23" r="2.2" />
+    </svg>
+  );
+}
+
+export function DigiPayBadgeIcon({ className = 'w-8 h-8' }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 40 40"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.3"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <circle cx="20" cy="20" r="14" />
+      <path d="M14.5 16h11v8a3 3 0 0 1-3 3h-5a3 3 0 0 1-3-3v-8z" />
+      <path d="M17.5 16v-2a2.5 2.5 0 0 1 5 0v2" />
+      <path d="M18 21.5l1.5 1.5 3-3" />
+    </svg>
+  );
+}

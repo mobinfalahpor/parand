@@ -1,7 +1,14 @@
 import { useState } from 'react';
 import { Check } from 'lucide-react';
 import type { InfoModalType } from '../types';
-import { InstagramIcon, PinterestIcon, TelegramIcon } from './Icons';
+import {
+  DigiPayBadgeIcon,
+  EnamadBadgeIcon,
+  InstagramIcon,
+  PinterestIcon,
+  TelegramIcon,
+  TorobPayBadgeIcon,
+} from './Icons';
 
 interface FooterProps {
   onOpenInfo: (type: Exclude<InfoModalType, null>) => void;
@@ -23,7 +30,7 @@ export function Footer({ onOpenInfo, onShowToast }: FooterProps) {
     setError(null);
     setSubscribed(true);
     setEmail('');
-    onShowToast('عضویت شما در خبرنامه پرند استایل ثبت شد.');
+    onShowToast('ایمیل شما در خبرنامه ثبت شد.');
   };
 
   const links: { label: string; type: Exclude<InfoModalType, null> }[] = [
@@ -34,33 +41,30 @@ export function Footer({ onOpenInfo, onShowToast }: FooterProps) {
   ];
 
   const handleSocialClick = (network: string) => {
-    onShowToast(`صفحه رسمی پرند استایل در ${network}: @parand.style`);
+    onShowToast(`صفحه پرند استایل در ${network}: @parand.style`);
   };
 
   return (
     <footer className="border-t border-[#DCCABB] bg-[#F1E8DE]">
-      <div className="mx-auto max-w-[1280px] px-5 py-14 sm:px-6 lg:px-10 lg:py-20">
+      <div className="mx-auto max-w-[1280px] px-5 py-12 sm:px-6 lg:px-10 lg:py-16">
         <div className="flex flex-col items-center text-center">
-          {/* Wordmark & Tagline */}
+          {/* Wordmark only — no slogan tagline */}
           <p className="text-[24px] font-semibold tracking-normal leading-none text-[#302722] lg:text-[28px]">
             پرند استایل
           </p>
-          <p className="mt-3 text-[14px] text-[#51463F]">
-            بپوشید متفاوت باشید
-          </p>
 
           {/* Newsletter */}
-          <div className="mt-9 w-full max-w-md">
+          <div className="mt-8 w-full max-w-md">
             <label
               htmlFor="newsletter-email"
               className="mb-3 block text-[13px] font-medium text-[#302722]"
             >
-              عضویت در خبرنامه برای اطلاع از کلکسیون‌های جدید
+              اطلاع از مدل‌های جدید
             </label>
             {subscribed ? (
               <div className="flex min-h-[48px] items-center justify-center gap-2 rounded-full border border-[#CDB9A8] bg-[#E9DED2] px-5 py-3 text-[13px] text-[#302722]">
                 <Check className="h-4 w-4 shrink-0" strokeWidth={1.6} />
-                <span>با سپاس؛ ایمیل شما با موفقیت ثبت شد.</span>
+                <span>ایمیل شما ثبت شد.</span>
               </div>
             ) : (
               <form
@@ -97,8 +101,58 @@ export function Footer({ onOpenInfo, onShowToast }: FooterProps) {
             )}
           </div>
 
+          {/* Demo Trust & Payment Badges (eNAMAD, TorobPay, DigiPay) */}
+          <div className="mt-9 w-full max-w-lg">
+            <p className="mb-3 text-[12px] text-[#51463F]">
+              نمادهای اعتماد و پرداخت (نسخه آزمایشی)
+            </p>
+            <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
+              <button
+                type="button"
+                onClick={() => onOpenInfo('badge-enamad')}
+                className="flex min-h-[104px] flex-col items-center justify-center rounded-xl border border-[#CDB9A8] bg-[#E9DED2]/65 px-2 py-3 text-center transition-colors hover:border-[#302722] hover:bg-[#E9DED2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#302722]"
+              >
+                <EnamadBadgeIcon className="h-8 w-8 text-[#302722]" />
+                <span className="mt-2 text-[12px] font-semibold text-[#302722]">
+                  اینماد
+                </span>
+                <span className="mt-0.5 text-[10px] text-[#51463F]" dir="ltr">
+                  eNAMAD · Demo
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onOpenInfo('badge-torobpay')}
+                className="flex min-h-[104px] flex-col items-center justify-center rounded-xl border border-[#CDB9A8] bg-[#E9DED2]/65 px-2 py-3 text-center transition-colors hover:border-[#302722] hover:bg-[#E9DED2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#302722]"
+              >
+                <TorobPayBadgeIcon className="h-8 w-8 text-[#302722]" />
+                <span className="mt-2 text-[12px] font-semibold text-[#302722]">
+                  ترب‌پی
+                </span>
+                <span className="mt-0.5 text-[10px] text-[#51463F]" dir="ltr">
+                  TorobPay · Demo
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onOpenInfo('badge-digipay')}
+                className="flex min-h-[104px] flex-col items-center justify-center rounded-xl border border-[#CDB9A8] bg-[#E9DED2]/65 px-2 py-3 text-center transition-colors hover:border-[#302722] hover:bg-[#E9DED2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#302722]"
+              >
+                <DigiPayBadgeIcon className="h-8 w-8 text-[#302722]" />
+                <span className="mt-2 text-[12px] font-semibold text-[#302722]">
+                  دیجی‌پی
+                </span>
+                <span className="mt-0.5 text-[10px] text-[#51463F]" dir="ltr">
+                  DigiPay · Demo
+                </span>
+              </button>
+            </div>
+          </div>
+
           {/* Social Icons */}
-          <div className="mt-9 flex items-center justify-center gap-3">
+          <div className="mt-8 flex items-center justify-center gap-3">
             <button
               type="button"
               onClick={() => handleSocialClick('اینستاگرام')}
@@ -128,7 +182,7 @@ export function Footer({ onOpenInfo, onShowToast }: FooterProps) {
           {/* Navigation Links */}
           <nav
             aria-label="لینک‌های فوتر"
-            className="mt-9 flex flex-wrap items-center justify-center gap-x-6 gap-y-3 border-t border-[#DCCABB] pt-8 text-[13px] text-[#51463F] sm:gap-x-8 sm:text-[14px]"
+            className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-3 border-t border-[#DCCABB] pt-7 text-[13px] text-[#51463F] sm:gap-x-8 sm:text-[14px]"
           >
             {links.map((link) => (
               <button
@@ -143,8 +197,8 @@ export function Footer({ onOpenInfo, onShowToast }: FooterProps) {
           </nav>
 
           {/* Copyright */}
-          <p className="mt-7 text-[12px] text-[#A99A8B]">
-            © ۱۴۰۵ پرند استایل — تمامی حقوق محفوظ است.
+          <p className="mt-6 text-[12px] text-[#A99A8B]">
+            © ۱۴۰۵ پرند استایل
           </p>
         </div>
       </div>

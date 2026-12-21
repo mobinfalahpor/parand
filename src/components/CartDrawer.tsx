@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
 import {
   FREE_SHIPPING_THRESHOLD,
@@ -16,6 +15,7 @@ interface CartDrawerProps {
   onRemoveItem: (productId: string, size: ProductSize) => void;
   onClearCart: () => void;
   onBrowseProducts: () => void;
+  onProceedToCheckout: () => void;
 }
 
 export function CartDrawer({
@@ -26,9 +26,8 @@ export function CartDrawer({
   onRemoveItem,
   onClearCart,
   onBrowseProducts,
+  onProceedToCheckout,
 }: CartDrawerProps) {
-  const [orderNotice, setOrderNotice] = useState(false);
-
   if (!isOpen) return null;
 
   const detailedItems = items
@@ -47,16 +46,12 @@ export function CartDrawer({
   const shippingCost =
     subtotal === 0 || qualifiesForFreeShipping ? 0 : SHIPPING_COST;
   const total = subtotal + shippingCost;
+  const installment = Math.round(total / 4);
   const remainingForFree = Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal);
   const progressPercent = Math.min(
     100,
     Math.round((subtotal / FREE_SHIPPING_THRESHOLD) * 100)
   );
-
-  const handleClose = () => {
-    setOrderNotice(false);
-    onClose();
-  };
 
   return (
     <div
@@ -68,11 +63,10 @@ export function CartDrawer({
       <button
         type="button"
         aria-label="بستن سبد خرید"
-        onClick={handleClose}
+        onClick={onClose}
         className="animate-fade-in fixed inset-0 bg-[#302722]/45 backdrop-blur-[2px]"
       />
 
-      {/* Drawer panel (RTL end = left edge) */}
       <aside className="animate-drawer-left relative z-10 flex h-full w-[90%] max-w-[400px] flex-col bg-[#F1E8DE] text-[#302722]">
         <div className="flex h-14 items-center justify-between border-b border-[#DCCABB] px-5">
           <div className="flex items-center gap-2">
@@ -87,7 +81,7 @@ export function CartDrawer({
           </div>
           <button
             type="button"
-            onClick={handleClose}
+            onClick={onClose}
             aria-label="بستن سبد خرید"
             className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[#302722] transition-colors hover:bg-[#E9DED2]"
           >
@@ -95,7 +89,6 @@ export function CartDrawer({
           </button>
         </div>
 
-        {/* Free shipping indicator */}
         {detailedItems.length > 0 && (
           <div className="border-b border-[#DCCABB] bg-[#E9DED2]/55 px-5 py-3">
             <p className="text-[12px] text-[#51463F]">
@@ -112,7 +105,6 @@ export function CartDrawer({
           </div>
         )}
 
-        {/* Content */}
         <div className="flex-1 overflow-y-auto px-5 py-5">
           {detailedItems.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center text-center">
@@ -122,13 +114,10 @@ export function CartDrawer({
               <p className="text-[15px] font-medium text-[#302722]">
                 سبد خرید شما خالی است
               </p>
-              <p className="mt-1.5 max-w-[240px] text-[13px] leading-relaxed text-[#51463F]">
-                برای انتخاب پوشاک از کلکسیون جدید پرند استایل دیدن کنید.
-              </p>
               <button
                 type="button"
                 onClick={() => {
-                  handleClose();
+                  onClose();
                   onBrowseProducts();
                 }}
                 className="mt-6 min-h-[46px] rounded-full bg-[#302722] px-7 text-[14px] font-medium text-[#F1E8DE] transition-colors hover:bg-[#51463F]"
@@ -179,7 +168,7 @@ export function CartDrawer({
                           type="button"
                           onClick={() => onUpdateQty(product.id, size, 1)}
                           aria-label="افزایش تعداد"
-                          className="inline-flex h-8 w-8 items-center justify-center text-[#302722] transition-colors hover:bg-[#E9DED2] rounded-r-full"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-r-full text-[#302722] transition-colors hover:bg-[#E9DED2]"
                         >
                           <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
                         </button>
@@ -190,7 +179,7 @@ export function CartDrawer({
                           type="button"
                           onClick={() => onUpdateQty(product.id, size, -1)}
                           aria-label="کاهش تعداد"
-                          className="inline-flex h-8 w-8 items-center justify-center text-[#302722] transition-colors hover:bg-[#E9DED2] rounded-l-full"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-l-full text-[#302722] transition-colors hover:bg-[#E9DED2]"
                         >
                           <Minus className="h-3.5 w-3.5" strokeWidth={1.5} />
                         </button>
@@ -207,12 +196,11 @@ export function CartDrawer({
           )}
         </div>
 
-        {/* Summary & Action */}
         {detailedItems.length > 0 && (
           <div className="border-t border-[#DCCABB] bg-[#E9DED2]/55 px-5 py-5">
             <div className="space-y-2 text-[13px]">
               <div className="flex items-center justify-between text-[#51463F]">
-                <span>جمع کل کالاها</span>
+                <span>جمع کالاها</span>
                 <span className="tabular-persian">{formatToman(subtotal)}</span>
               </div>
               <div className="flex items-center justify-between text-[#51463F]">
@@ -225,28 +213,25 @@ export function CartDrawer({
                 <span>مبلغ قابل پرداخت</span>
                 <span className="tabular-persian">{formatToman(total)}</span>
               </div>
+              <p className="tabular-persian text-[11px] text-[#51463F]">
+                یا ۴ قسط ماهانه {formatToman(installment)} با ترب‌پی / دیجی‌پی
+              </p>
             </div>
-
-            {orderNotice ? (
-              <div className="mt-4 rounded-xl border border-[#CDB9A8] bg-[#F1E8DE] p-3.5 text-center text-[12px] leading-relaxed text-[#51463F]">
-                این نسخه پیش‌نمایش صفحه اصلی فروشگاه پرند استایل است و درگاه پرداخت هنوز فعال نشده است.
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setOrderNotice(true)}
-                className="mt-4 min-h-[48px] w-full rounded-full bg-[#302722] text-[14px] font-medium text-[#F1E8DE] transition-colors hover:bg-[#51463F] active:scale-[0.99]"
-              >
-                ادامه فرآیند خرید
-              </button>
-            )}
 
             <button
               type="button"
               onClick={() => {
-                onClearCart();
-                setOrderNotice(false);
+                onClose();
+                onProceedToCheckout();
               }}
+              className="mt-4 min-h-[48px] w-full rounded-full bg-[#302722] text-[14px] font-medium text-[#F1E8DE] transition-colors hover:bg-[#51463F] active:scale-[0.99]"
+            >
+              ادامه و پرداخت
+            </button>
+
+            <button
+              type="button"
+              onClick={onClearCart}
               className="mt-2.5 w-full py-1.5 text-[12px] text-[#51463F] underline-offset-4 hover:text-[#302722] hover:underline"
             >
               خالی کردن سبد خرید

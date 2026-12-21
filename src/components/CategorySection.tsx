@@ -56,13 +56,10 @@ export function CategorySection({
             >
               <CategoryIcon
                 category={cat.id}
-                className="mb-3.5 h-10 w-10 text-[#302722] transition-transform duration-300 group-hover:-translate-y-0.5 lg:h-11 lg:w-11"
+                className="mb-3 h-10 w-10 text-[#302722] transition-transform duration-300 group-hover:-translate-y-0.5 lg:h-11 lg:w-11"
               />
               <span className="text-[15px] font-medium text-[#302722] sm:text-[16px]">
                 {cat.title}
-              </span>
-              <span className="mt-1 text-[12px] text-[#51463F]">
-                {cat.subtitle}
               </span>
             </button>
           );

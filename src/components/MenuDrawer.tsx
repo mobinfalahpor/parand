@@ -39,7 +39,6 @@ export function MenuDrawer({
       aria-modal="true"
       aria-label="منوی ناوبری"
     >
-      {/* Backdrop */}
       <button
         type="button"
         aria-label="بستن منو"
@@ -47,7 +46,6 @@ export function MenuDrawer({
         className="animate-fade-in fixed inset-0 bg-[#302722]/45 backdrop-blur-[2px]"
       />
 
-      {/* Drawer panel (RTL start = right edge) */}
       <aside className="animate-drawer-right relative z-10 flex h-full w-[86%] max-w-[360px] flex-col bg-[#F1E8DE] text-[#302722]">
         <div className="flex h-14 items-center justify-between border-b border-[#DCCABB] px-5">
           <span className="text-[17px] font-semibold tracking-normal leading-none text-[#302722]">
@@ -64,28 +62,17 @@ export function MenuDrawer({
         </div>
 
         <nav className="flex-1 overflow-y-auto px-6 py-7">
-          {/* Main Sections */}
           <div className="flex flex-col gap-1 border-b border-[#DCCABB] pb-6">
             <button
               type="button"
               onClick={() => {
                 onSelectCategory('all');
-                onNavigateSection('new-arrivals');
+                onNavigateSection('collection');
                 onClose();
               }}
               className="flex min-h-[46px] items-center justify-between text-right text-[16px] font-medium text-[#302722] transition-colors hover:text-[#51463F]"
             >
-              <span>جدیدترین‌ها</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                onNavigateSection('best-sellers');
-                onClose();
-              }}
-              className="flex min-h-[46px] items-center justify-between text-right text-[16px] font-medium text-[#302722] transition-colors hover:text-[#51463F]"
-            >
-              <span>محبوب‌ترین‌ها</span>
+              <span>کالکشن جدید</span>
             </button>
             <button
               type="button"
@@ -105,7 +92,6 @@ export function MenuDrawer({
             </button>
           </div>
 
-          {/* Categories */}
           <div className="border-b border-[#DCCABB] py-6">
             <p className="mb-3 text-[12px] font-medium text-[#A99A8B]">
               دسته‌بندی‌ها
@@ -122,13 +108,11 @@ export function MenuDrawer({
                   className="flex min-h-[44px] items-center justify-between text-right text-[15px] text-[#302722] transition-colors hover:text-[#51463F]"
                 >
                   <span>{cat.title}</span>
-                  <span className="text-[12px] text-[#A99A8B]">{cat.subtitle}</span>
                 </button>
               ))}
             </div>
           </div>
 
-          {/* Information */}
           <div className="pt-6">
             <p className="mb-3 text-[12px] font-medium text-[#A99A8B]">
               اطلاعات بیشتر
@@ -150,10 +134,6 @@ export function MenuDrawer({
             </div>
           </div>
         </nav>
-
-        <div className="border-t border-[#DCCABB] px-6 py-4 text-center text-[12px] text-[#A99A8B]">
-          بپوشید متفاوت باشید
-        </div>
       </aside>
     </div>
   );
