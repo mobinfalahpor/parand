@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Check, MessageCircle } from 'lucide-react';
 import type { InfoModalType } from '../types';
+import parandLogo from '../assets/parand-logo.png';
 import {
   DigiPayBadgeIcon,
   EnamadBadgeIcon,
@@ -57,9 +58,11 @@ export function Footer({
     <footer className="border-t border-[#DCCABB] bg-[#F1E8DE]">
       <div className="mx-auto max-w-[1280px] px-5 py-12 sm:px-6 lg:px-10 lg:py-16">
         <div className="flex flex-col items-center text-center">
-          <p className="text-[24px] font-semibold tracking-normal leading-none text-[#302722] lg:text-[28px]">
-            پرند استایل
-          </p>
+          <img
+            src={parandLogo}
+            alt="پرند استایل"
+            className="h-auto w-[148px] select-none object-contain sm:w-[172px]"
+          />
 
           {/* Subtle support trigger (not pinned on screen) */}
           <button
