@@ -1,0 +1,132 @@
+@import "tailwindcss";
+
+@theme {
+  /* Exact NOIRÉ Brand Palette */
+  --color-ivory: #F1E8DE;
+  --color-cream: #E9DED2;
+  --color-champagne: #DCCABB;
+  --color-sand: #CDB9A8;
+  --color-taupe: #B9A596;
+  --color-greige: #A99A8B;
+  --color-espresso: #302722;
+  --color-charcoal: #51463F;
+
+  /* Typography */
+  --font-serif-brand: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Vazirmatn", Tahoma, sans-serif;
+
+  /* Motion */
+  --ease-editorial: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-ivory);
+    color: var(--color-espresso);
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    overflow-x: hidden;
+    background-color: var(--color-ivory);
+    color: var(--color-espresso);
+  }
+}
+
+.font-brand {
+  font-family: var(--font-serif-brand);
+  letter-spacing: 0.22em;
+}
+
+.tabular-persian {
+  font-variant-numeric: tabular-nums;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slideInRight {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes slideInLeft {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes sheetUp {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-slide-up {
+  animation: fadeSlideUp 520ms var(--ease-editorial) both;
+}
+
+.animate-fade-in {
+  animation: fadeIn 220ms var(--ease-editorial) both;
+}
+
+.animate-drawer-right {
+  animation: slideInRight 300ms var(--ease-editorial) both;
+}
+
+.animate-drawer-left {
+  animation: slideInLeft 300ms var(--ease-editorial) both;
+}
+
+.animate-sheet-up {
+  animation: sheetUp 320ms var(--ease-editorial) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

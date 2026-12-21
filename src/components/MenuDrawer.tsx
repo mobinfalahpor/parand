@@ -1,0 +1,160 @@
+import { Heart, X } from 'lucide-react';
+import { CATEGORIES } from '../data/catalog';
+import type { CategoryId, InfoModalType } from '../types';
+import { toPersianDigits } from '../utils/format';
+
+interface MenuDrawerProps {
+  isOpen: boolean;
+  wishlistCount: number;
+  onClose: () => void;
+  onNavigateSection: (sectionId: string) => void;
+  onSelectCategory: (category: CategoryId) => void;
+  onOpenWishlist: () => void;
+  onOpenInfo: (type: Exclude<InfoModalType, null>) => void;
+}
+
+export function MenuDrawer({
+  isOpen,
+  wishlistCount,
+  onClose,
+  onNavigateSection,
+  onSelectCategory,
+  onOpenWishlist,
+  onOpenInfo,
+}: MenuDrawerProps) {
+  if (!isOpen) return null;
+
+  const infoLinks: { label: string; type: Exclude<InfoModalType, null> }[] = [
+    { label: 'راهنمای سایز', type: 'size-guide' },
+    { label: 'درباره ما', type: 'about' },
+    { label: 'سوالات متداول', type: 'faq' },
+    { label: 'قوانین و مقررات', type: 'terms' },
+    { label: 'تماس با ما', type: 'contact' },
+  ];
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex justify-start"
+      role="dialog"
+      aria-modal="true"
+      aria-label="منوی ناوبری"
+    >
+      {/* Backdrop */}
+      <button
+        type="button"
+        aria-label="بستن منو"
+        onClick={onClose}
+        className="animate-fade-in fixed inset-0 bg-[#302722]/45 backdrop-blur-[2px]"
+      />
+
+      {/* Drawer panel (RTL start = right edge) */}
+      <aside className="animate-drawer-right relative z-10 flex h-full w-[86%] max-w-[360px] flex-col bg-[#F1E8DE] text-[#302722]">
+        <div className="flex h-14 items-center justify-between border-b border-[#DCCABB] px-5">
+          <span className="text-[17px] font-semibold tracking-normal leading-none text-[#302722]">
+            پرند استایل
+          </span>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="بستن منو"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[#302722] transition-colors hover:bg-[#E9DED2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#302722]"
+          >
+            <X className="h-5 w-5" strokeWidth={1.35} />
+          </button>
+        </div>
+
+        <nav className="flex-1 overflow-y-auto px-6 py-7">
+          {/* Main Sections */}
+          <div className="flex flex-col gap-1 border-b border-[#DCCABB] pb-6">
+            <button
+              type="button"
+              onClick={() => {
+                onSelectCategory('all');
+                onNavigateSection('new-arrivals');
+                onClose();
+              }}
+              className="flex min-h-[46px] items-center justify-between text-right text-[16px] font-medium text-[#302722] transition-colors hover:text-[#51463F]"
+            >
+              <span>جدیدترین‌ها</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onNavigateSection('best-sellers');
+                onClose();
+              }}
+              className="flex min-h-[46px] items-center justify-between text-right text-[16px] font-medium text-[#302722] transition-colors hover:text-[#51463F]"
+            >
+              <span>محبوب‌ترین‌ها</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onOpenWishlist();
+                onClose();
+              }}
+              className="flex min-h-[46px] items-center justify-between text-right text-[16px] font-medium text-[#302722] transition-colors hover:text-[#51463F]"
+            >
+              <span className="inline-flex items-center gap-2.5">
+                <Heart className="h-[18px] w-[18px]" strokeWidth={1.35} />
+                <span>علاقه‌مندی‌ها</span>
+              </span>
+              <span className="tabular-persian text-[13px] text-[#51463F]">
+                {toPersianDigits(wishlistCount)}
+              </span>
+            </button>
+          </div>
+
+          {/* Categories */}
+          <div className="border-b border-[#DCCABB] py-6">
+            <p className="mb-3 text-[12px] font-medium text-[#A99A8B]">
+              دسته‌بندی‌ها
+            </p>
+            <div className="flex flex-col gap-1">
+              {CATEGORIES.map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => {
+                    onSelectCategory(cat.id);
+                    onClose();
+                  }}
+                  className="flex min-h-[44px] items-center justify-between text-right text-[15px] text-[#302722] transition-colors hover:text-[#51463F]"
+                >
+                  <span>{cat.title}</span>
+                  <span className="text-[12px] text-[#A99A8B]">{cat.subtitle}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Information */}
+          <div className="pt-6">
+            <p className="mb-3 text-[12px] font-medium text-[#A99A8B]">
+              اطلاعات بیشتر
+            </p>
+            <div className="flex flex-col gap-0.5">
+              {infoLinks.map((link) => (
+                <button
+                  key={link.type}
+                  type="button"
+                  onClick={() => {
+                    onOpenInfo(link.type);
+                    onClose();
+                  }}
+                  className="flex min-h-[42px] items-center text-right text-[14px] text-[#51463F] transition-colors hover:text-[#302722]"
+                >
+                  {link.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </nav>
+
+        <div className="border-t border-[#DCCABB] px-6 py-4 text-center text-[12px] text-[#A99A8B]">
+          بپوشید متفاوت باشید
+        </div>
+      </aside>
+    </div>
+  );
+}

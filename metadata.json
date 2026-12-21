@@ -1,0 +1,6 @@
+{
+  "name": "NOIRÉ | نوره",
+  "description": "فروشگاه آنلاین پوشاک زنانه مینیمال و لوکس نوره — زیبایی در سادگی است.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
