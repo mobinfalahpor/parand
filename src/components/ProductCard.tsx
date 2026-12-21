@@ -18,7 +18,6 @@ export function ProductCard({
   onSelect,
 }: ProductCardProps) {
   const [imgError, setImgError] = useState(false);
-  const installmentAmount = Math.round(product.price / 4);
   const totalStock = product.sizes.reduce(
     (sum, size) => sum + (product.stock[size] ?? 0),
     0
@@ -125,11 +124,6 @@ export function ProductCard({
         <p className="tabular-persian mt-1.5 text-[14px] font-semibold text-[#302722] sm:text-[15px]">
           {isOutOfStock ? 'ناموجود' : formatToman(product.price)}
         </p>
-        {!isOutOfStock && (
-          <p className="tabular-persian mt-0.5 line-clamp-1 text-[11px] text-[#51463F]">
-            ۴ قسط ماهانه {formatToman(installmentAmount)}
-          </p>
-        )}
       </button>
     </article>
   );

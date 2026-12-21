@@ -18,6 +18,7 @@ import { SupportModal } from './components/SupportModal';
 import {
   CATEGORIES,
   COLLECTION_TITLE,
+  HERO_BANNER_IMAGE,
   INITIAL_DISCOUNT_CODES,
   INITIAL_PRODUCTS,
 } from './data/catalog';
@@ -38,7 +39,7 @@ import type {
 import { toPersianDigits } from './utils/format';
 
 const STORAGE_KEYS = {
-  products: 'parand_products_v3',
+  products: 'parand_products_v7',
   wishlist: 'noire_wishlist_v1',
   cart: 'parand_cart_v2',
   orders: 'parand_orders_v1',
@@ -512,6 +513,7 @@ export default function App() {
         <HeroCarousel
           title={COLLECTION_TITLE}
           productCount={products.length}
+          bannerImage={HERO_BANNER_IMAGE}
           onBrowseAll={() => {
             setWishlistOnly(false);
             setSelectedCategory('all');
