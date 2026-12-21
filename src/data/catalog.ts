@@ -15,22 +15,36 @@ import shirtGreige from '../assets/images/prod_shirt_greige_1797883840055.jpg';
 import trousersTaupe from '../assets/images/prod_trousers_taupe_1797880656782.jpg';
 import trousersEspresso from '../assets/images/prod_trousers_espresso_1797883839621.jpg';
 import coatEspresso from '../assets/images/prod_coat_espresso_1797880656605.jpg';
+import coatNouraBack from '../assets/images/angle_coat_noura_back_1797885491342.jpg';
+import coatNouraSand from '../assets/images/angle_coat_noura_sand_1797885492385.jpg';
+import dressAvaBack from '../assets/images/angle_dress_ava_back_1797885492176.jpg';
+import dressBaranBack from '../assets/images/angle_dress_baran_back_1797885493775.jpg';
 import blazerSand from '../assets/images/prod_blazer_sand_1797883839560.jpg';
+import blazerNazaninBack from '../assets/images/angle_blazer_nazanin_back_1797885494428.jpg';
 import manteauTaupe from '../assets/images/prod_manteau_taupe_1797883840495.jpg';
+import manteauMahsaBack from '../assets/images/angle_manteau_mahsa_back_1797885493791.jpg';
+
+export const COLLECTION_TITLE = 'کالکشن زمستانه';
 
 export const ASSETS = {
   heroSilk,
   editorialLinen,
   dressChampagne,
+  dressAvaBack,
   dressEspresso,
+  dressBaranBack,
   blouseIvory,
   blouseChampagne,
   shirtGreige,
   trousersTaupe,
   trousersEspresso,
   coatEspresso,
+  coatNouraBack,
+  coatNouraSand,
   blazerSand,
+  blazerNazaninBack,
   manteauTaupe,
+  manteauMahsaBack,
 } as const;
 
 export const ADMIN_IMAGE_CHOICES: { label: string; src: string }[] = [
@@ -42,6 +56,7 @@ export const ADMIN_IMAGE_CHOICES: { label: string; src: string }[] = [
   { label: 'شلوار شنی', src: ASSETS.trousersTaupe },
   { label: 'شلوار اسپرسو', src: ASSETS.trousersEspresso },
   { label: 'مانتو اسپرسو', src: ASSETS.coatEspresso },
+  { label: 'مانتو شنی', src: ASSETS.coatNouraSand },
   { label: 'کت شنی', src: ASSETS.blazerSand },
   { label: 'مانتو تاپ', src: ASSETS.manteauTaupe },
 ];
@@ -49,27 +64,11 @@ export const ADMIN_IMAGE_CHOICES: { label: string; src: string }[] = [
 export const HERO_SLIDES: HeroSlide[] = [
   {
     id: 'slide-1',
-    headline: 'کالکشن جدید',
+    headline: COLLECTION_TITLE,
     ctaLabel: 'مشاهده محصولات',
     targetCategory: 'all',
     image: ASSETS.heroSilk,
     imageClass: 'object-center scale-100',
-  },
-  {
-    id: 'slide-2',
-    headline: 'کالکشن جدید',
-    ctaLabel: 'پیراهن و بلوز',
-    targetCategory: 'dress',
-    image: ASSETS.editorialLinen,
-    imageClass: 'object-center scale-[1.03]',
-  },
-  {
-    id: 'slide-3',
-    headline: 'کالکشن جدید',
-    ctaLabel: 'کت و مانتو',
-    targetCategory: 'coat',
-    image: ASSETS.heroSilk,
-    imageClass: 'object-[70%_35%] scale-[1.12]',
   },
 ];
 
@@ -124,11 +123,17 @@ export const INITIAL_PRODUCTS: Product[] = [
     categoryLabel: 'پیراهن',
     price: 6450000,
     image: ASSETS.dressChampagne,
-    gallery: [ASSETS.dressChampagne, ASSETS.dressEspresso],
+    gallery: [
+      { src: ASSETS.dressChampagne, label: 'نمای روبه‌رو', focusClass: 'object-center' },
+      { src: ASSETS.dressAvaBack, label: 'نمای پشت', focusClass: 'object-center' },
+      { src: ASSETS.dressChampagne, label: 'جزئیات یقه', focusClass: 'scale-[1.52] object-[50%_20%]' },
+      { src: ASSETS.dressChampagne, label: 'نمای پایین دامن', focusClass: 'scale-[1.48] object-[50%_78%]' },
+    ],
     colorName: 'بژ شامپاینی',
     colors: [
-      { name: 'بژ شامپاینی', hex: '#DCCABB' },
+      { name: 'بژ شامپاینی', hex: '#DCCABB', image: ASSETS.dressChampagne },
       { name: 'اسپرسو', hex: '#302722' },
+      { name: 'عاجی', hex: '#F1E8DE' },
     ],
     lengthInfo: '۱۲۲ سانتی‌متر',
     fitInfo: 'آزاد',
@@ -144,10 +149,16 @@ export const INITIAL_PRODUCTS: Product[] = [
     categoryLabel: 'کت و مانتو',
     price: 8900000,
     image: ASSETS.coatEspresso,
-    gallery: [ASSETS.coatEspresso, ASSETS.manteauTaupe],
+    gallery: [
+      { src: ASSETS.coatEspresso, label: 'نمای روبه‌رو', focusClass: 'object-center', colorName: 'اسپرسو' },
+      { src: ASSETS.coatNouraBack, label: 'نمای پشت', focusClass: 'object-center', colorName: 'اسپرسو' },
+      { src: ASSETS.coatNouraSand, label: 'رنگ شنی', focusClass: 'object-center', colorName: 'شنی' },
+      { src: ASSETS.coatEspresso, label: 'جزئیات یقه و کمربند', focusClass: 'scale-[1.55] object-[50%_28%]', colorName: 'اسپرسو' },
+    ],
     colorName: 'اسپرسو',
     colors: [
-      { name: 'اسپرسو', hex: '#302722' },
+      { name: 'اسپرسو', hex: '#302722', image: ASSETS.coatEspresso },
+      { name: 'شنی', hex: '#CDB9A8', image: ASSETS.coatNouraSand },
       { name: 'تاپ روشن', hex: '#B9A596' },
     ],
     lengthInfo: '۱۲۵ سانتی‌متر',
@@ -164,11 +175,17 @@ export const INITIAL_PRODUCTS: Product[] = [
     categoryLabel: 'بلوز و شومیز',
     price: 3780000,
     image: ASSETS.blouseIvory,
-    gallery: [ASSETS.blouseIvory, ASSETS.blouseChampagne],
+    gallery: [
+      { src: ASSETS.blouseIvory, label: 'نمای روبه‌رو', focusClass: 'object-center' },
+      { src: ASSETS.blouseIvory, label: 'جزئیات یقه و دکمه', focusClass: 'scale-[1.58] object-[50%_22%]' },
+      { src: ASSETS.blouseIvory, label: 'جزئیات مچ آستین', focusClass: 'scale-[1.52] object-[78%_66%]' },
+      { src: ASSETS.blouseIvory, label: 'نمای نزدیک', focusClass: 'scale-[1.3] object-[50%_46%]' },
+    ],
     colorName: 'عاجی',
     colors: [
-      { name: 'عاجی', hex: '#F1E8DE' },
+      { name: 'عاجی', hex: '#F1E8DE', image: ASSETS.blouseIvory },
       { name: 'شامپاینی', hex: '#DCCABB' },
+      { name: 'گریژ', hex: '#A99A8B' },
     ],
     lengthInfo: '۶۸ سانتی‌متر',
     fitInfo: 'استاندارد',
@@ -184,11 +201,17 @@ export const INITIAL_PRODUCTS: Product[] = [
     categoryLabel: 'شلوار',
     price: 4650000,
     image: ASSETS.trousersTaupe,
-    gallery: [ASSETS.trousersTaupe, ASSETS.trousersEspresso],
+    gallery: [
+      { src: ASSETS.trousersTaupe, label: 'نمای روبه‌رو', focusClass: 'object-center' },
+      { src: ASSETS.trousersTaupe, label: 'جزئیات کمر و پیلی', focusClass: 'scale-[1.58] object-[50%_18%]' },
+      { src: ASSETS.trousersTaupe, label: 'جزئیات جیب', focusClass: 'scale-[1.45] object-[50%_38%]' },
+      { src: ASSETS.trousersTaupe, label: 'نمای ساق و دمپا', focusClass: 'scale-[1.52] object-[50%_80%]' },
+    ],
     colorName: 'شنی مات',
     colors: [
-      { name: 'شنی مات', hex: '#B9A596' },
+      { name: 'شنی مات', hex: '#B9A596', image: ASSETS.trousersTaupe },
       { name: 'اسپرسو', hex: '#302722' },
+      { name: 'بژ شامپاینی', hex: '#DCCABB' },
     ],
     lengthInfo: '۱۰۸ سانتی‌متر',
     fitInfo: 'دمپاگشاد فاق‌بلند',
@@ -204,11 +227,17 @@ export const INITIAL_PRODUCTS: Product[] = [
     categoryLabel: 'پیراهن',
     price: 5890000,
     image: ASSETS.dressEspresso,
-    gallery: [ASSETS.dressEspresso, ASSETS.dressChampagne],
+    gallery: [
+      { src: ASSETS.dressEspresso, label: 'نمای روبه‌رو', focusClass: 'object-center' },
+      { src: ASSETS.dressBaranBack, label: 'نمای پشت', focusClass: 'object-center' },
+      { src: ASSETS.dressEspresso, label: 'جزئیات یقه و کمر', focusClass: 'scale-[1.55] object-[50%_30%]' },
+      { src: ASSETS.dressEspresso, label: 'نمای پایین دامن', focusClass: 'scale-[1.45] object-[50%_80%]' },
+    ],
     colorName: 'اسپرسو',
     colors: [
-      { name: 'اسپرسو', hex: '#302722' },
-      { name: 'بژ شامپاینی', hex: '#DCCABB' },
+      { name: 'اسپرسو', hex: '#302722', image: ASSETS.dressEspresso },
+      { name: 'شنی', hex: '#CDB9A8' },
+      { name: 'تاپ روشن', hex: '#B9A596' },
     ],
     lengthInfo: '۱۲۶ سانتی‌متر',
     fitInfo: 'کمری دراپه‌دار',
@@ -224,11 +253,17 @@ export const INITIAL_PRODUCTS: Product[] = [
     categoryLabel: 'کت و مانتو',
     price: 6950000,
     image: ASSETS.blazerSand,
-    gallery: [ASSETS.blazerSand, ASSETS.coatEspresso],
+    gallery: [
+      { src: ASSETS.blazerSand, label: 'نمای روبه‌رو', focusClass: 'object-center' },
+      { src: ASSETS.blazerNazaninBack, label: 'نمای پشت', focusClass: 'object-center' },
+      { src: ASSETS.blazerSand, label: 'جزئیات یقه و دکمه', focusClass: 'scale-[1.56] object-[50%_30%]' },
+      { src: ASSETS.blazerSand, label: 'جزئیات جیب', focusClass: 'scale-[1.5] object-[50%_68%]' },
+    ],
     colorName: 'شنی',
     colors: [
-      { name: 'شنی', hex: '#CDB9A8' },
+      { name: 'شنی', hex: '#CDB9A8', image: ASSETS.blazerSand },
       { name: 'اسپرسو', hex: '#302722' },
+      { name: 'عاجی', hex: '#F1E8DE' },
     ],
     lengthInfo: '۷۴ سانتی‌متر',
     fitInfo: 'جذب متعادل',
@@ -244,11 +279,17 @@ export const INITIAL_PRODUCTS: Product[] = [
     categoryLabel: 'بلوز و شومیز',
     price: 3490000,
     image: ASSETS.blouseChampagne,
-    gallery: [ASSETS.blouseChampagne, ASSETS.blouseIvory],
+    gallery: [
+      { src: ASSETS.blouseChampagne, label: 'نمای روبه‌رو', focusClass: 'object-center' },
+      { src: ASSETS.blouseChampagne, label: 'جزئیات یقه و کراوات', focusClass: 'scale-[1.58] object-[50%_22%]' },
+      { src: ASSETS.blouseChampagne, label: 'جزئیات سرآستین', focusClass: 'scale-[1.5] object-[24%_68%]' },
+      { src: ASSETS.blouseChampagne, label: 'نمای پایین', focusClass: 'scale-[1.4] object-[50%_78%]' },
+    ],
     colorName: 'شامپاینی',
     colors: [
-      { name: 'شامپاینی', hex: '#DCCABB' },
+      { name: 'شامپاینی', hex: '#DCCABB', image: ASSETS.blouseChampagne },
       { name: 'عاجی', hex: '#F1E8DE' },
+      { name: 'اسپرسو', hex: '#302722' },
     ],
     lengthInfo: '۶۶ سانتی‌متر',
     fitInfo: 'آزاد',
@@ -264,11 +305,17 @@ export const INITIAL_PRODUCTS: Product[] = [
     categoryLabel: 'شلوار',
     price: 4290000,
     image: ASSETS.trousersEspresso,
-    gallery: [ASSETS.trousersEspresso, ASSETS.trousersTaupe],
+    gallery: [
+      { src: ASSETS.trousersEspresso, label: 'نمای روبه‌رو', focusClass: 'object-center' },
+      { src: ASSETS.trousersEspresso, label: 'جزئیات کمر و قزن', focusClass: 'scale-[1.56] object-[50%_18%]' },
+      { src: ASSETS.trousersEspresso, label: 'نمای میانی', focusClass: 'scale-[1.35] object-[50%_45%]' },
+      { src: ASSETS.trousersEspresso, label: 'نمای خط اتو و ساق', focusClass: 'scale-[1.5] object-[50%_78%]' },
+    ],
     colorName: 'اسپرسو',
     colors: [
-      { name: 'اسپرسو', hex: '#302722' },
+      { name: 'اسپرسو', hex: '#302722', image: ASSETS.trousersEspresso },
       { name: 'شنی مات', hex: '#B9A596' },
+      { name: 'گریژ', hex: '#A99A8B' },
     ],
     lengthInfo: '۱۰۴ سانتی‌متر',
     fitInfo: 'راسته فاق‌بلند',
@@ -284,11 +331,17 @@ export const INITIAL_PRODUCTS: Product[] = [
     categoryLabel: 'کت و مانتو',
     price: 7600000,
     image: ASSETS.manteauTaupe,
-    gallery: [ASSETS.manteauTaupe, ASSETS.blazerSand],
+    gallery: [
+      { src: ASSETS.manteauTaupe, label: 'نمای روبه‌رو', focusClass: 'object-center' },
+      { src: ASSETS.manteauMahsaBack, label: 'نمای پشت', focusClass: 'object-center' },
+      { src: ASSETS.manteauTaupe, label: 'جزئیات یقه و کمربند', focusClass: 'scale-[1.55] object-[50%_30%]' },
+      { src: ASSETS.manteauTaupe, label: 'جزئیات مچ آستین', focusClass: 'scale-[1.5] object-[74%_62%]' },
+    ],
     colorName: 'تاپ روشن',
     colors: [
-      { name: 'تاپ روشن', hex: '#B9A596' },
+      { name: 'تاپ روشن', hex: '#B9A596', image: ASSETS.manteauTaupe },
       { name: 'شنی', hex: '#CDB9A8' },
+      { name: 'اسپرسو', hex: '#302722' },
     ],
     lengthInfo: '۱۲۰ سانتی‌متر',
     fitInfo: 'آزاد کمربنددار',
@@ -304,11 +357,17 @@ export const INITIAL_PRODUCTS: Product[] = [
     categoryLabel: 'بلوز و شومیز',
     price: 2980000,
     image: ASSETS.shirtGreige,
-    gallery: [ASSETS.shirtGreige, ASSETS.blouseIvory],
+    gallery: [
+      { src: ASSETS.shirtGreige, label: 'نمای روبه‌رو', focusClass: 'object-center' },
+      { src: ASSETS.shirtGreige, label: 'جزئیات یقه و دکمه‌ها', focusClass: 'scale-[1.58] object-[50%_22%]' },
+      { src: ASSETS.shirtGreige, label: 'جزئیات سرآستین', focusClass: 'scale-[1.5] object-[76%_66%]' },
+      { src: ASSETS.shirtGreige, label: 'نمای پایین', focusClass: 'scale-[1.42] object-[50%_80%]' },
+    ],
     colorName: 'گریژ',
     colors: [
-      { name: 'گریژ', hex: '#A99A8B' },
+      { name: 'گریژ', hex: '#A99A8B', image: ASSETS.shirtGreige },
       { name: 'عاجی', hex: '#F1E8DE' },
+      { name: 'شامپاینی', hex: '#DCCABB' },
     ],
     lengthInfo: '۷۱ سانتی‌متر',
     fitInfo: 'آزاد',
@@ -324,10 +383,18 @@ export const INITIAL_PRODUCTS: Product[] = [
     categoryLabel: 'پیراهن',
     price: 5650000,
     image: ASSETS.dressChampagne,
-    gallery: [ASSETS.dressChampagne, ASSETS.dressEspresso],
+    gallery: [
+      { src: ASSETS.dressChampagne, label: 'نمای روبه‌رو', focusClass: 'scale-[1.34] object-[50%_24%]' },
+      { src: ASSETS.dressAvaBack, label: 'نمای پشت', focusClass: 'scale-[1.34] object-[50%_24%]' },
+      { src: ASSETS.dressChampagne, label: 'جزئیات یقه', focusClass: 'scale-[1.64] object-[50%_20%]' },
+    ],
     imageFocusClass: 'scale-[1.34] object-[50%_24%]',
     colorName: 'بژ روشن',
-    colors: [{ name: 'بژ روشن', hex: '#E9DED2' }],
+    colors: [
+      { name: 'بژ روشن', hex: '#E9DED2', image: ASSETS.dressChampagne },
+      { name: 'شنی', hex: '#CDB9A8' },
+      { name: 'اسپرسو', hex: '#302722' },
+    ],
     lengthInfo: '۱۱۸ سانتی‌متر',
     fitInfo: 'استاندارد',
     description: 'پیراهن بندپهن با یقه گرد باز و قد میدی. قابل ست شدن با کت یا شومیز زیر کار.',
@@ -342,12 +409,17 @@ export const INITIAL_PRODUCTS: Product[] = [
     categoryLabel: 'شلوار',
     price: 4480000,
     image: ASSETS.trousersTaupe,
-    gallery: [ASSETS.trousersTaupe, ASSETS.trousersEspresso],
+    gallery: [
+      { src: ASSETS.trousersTaupe, label: 'نمای روبه‌رو', focusClass: 'scale-[1.36] object-[50%_14%]' },
+      { src: ASSETS.trousersTaupe, label: 'جزئیات کمر و پیلی', focusClass: 'scale-[1.66] object-[50%_15%]' },
+      { src: ASSETS.trousersTaupe, label: 'نمای دمپا', focusClass: 'scale-[1.52] object-[50%_82%]' },
+    ],
     imageFocusClass: 'scale-[1.36] object-[50%_14%]',
     colorName: 'تاپ روشن',
     colors: [
-      { name: 'تاپ روشن', hex: '#B9A596' },
+      { name: 'تاپ روشن', hex: '#B9A596', image: ASSETS.trousersTaupe },
       { name: 'اسپرسو', hex: '#302722' },
+      { name: 'شنی', hex: '#CDB9A8' },
     ],
     lengthInfo: '۱۰۷ سانتی‌متر',
     fitInfo: 'گشاد پیلی‌دار',

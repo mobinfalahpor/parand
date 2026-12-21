@@ -80,7 +80,7 @@ export function AdminModal({
       categoryLabel: catLabel,
       price: numericPrice,
       image: pImage,
-      gallery: [pImage],
+      gallery: [{ src: pImage, label: 'نمای روبه‌رو' }],
       colorName: pColor.trim() || 'بژ',
       colors: [{ name: pColor.trim() || 'بژ', hex: '#CDB9A8' }],
       lengthInfo: pLength.trim() || 'استاندارد',

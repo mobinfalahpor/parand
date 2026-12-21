@@ -1,6 +1,15 @@
-import { useEffect, useState } from 'react';
-import { Bell, Heart, MessageCircle, Ruler, Share2, X } from 'lucide-react';
-import type { Product, ProductSize } from '../types';
+import { useEffect, useRef, useState } from 'react';
+import {
+  Bell,
+  ChevronLeft,
+  ChevronRight,
+  Heart,
+  MessageCircle,
+  Ruler,
+  Share2,
+  X,
+} from 'lucide-react';
+import type { Product, ProductGalleryItem, ProductSize } from '../types';
 import { formatToman, toPersianDigits } from '../utils/format';
 
 interface ProductQuickViewProps {
@@ -33,6 +42,7 @@ export function ProductQuickView({
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [restockContact, setRestockContact] = useState(defaultContact);
   const [restockDone, setRestockDone] = useState(false);
+  const touchStartX = useRef<number | null>(null);
 
   useEffect(() => {
     if (!product) return;
@@ -47,10 +57,18 @@ export function ProductQuickView({
 
   if (!product) return null;
 
-  const images =
+  const images: ProductGalleryItem[] =
     product.gallery && product.gallery.length > 0
-      ? product.gallery
-      : [product.image];
+      ? product.gallery.map((item) =>
+          typeof item === 'string'
+            ? { src: item, label: 'نمای روبه‌رو', focusClass: product.imageFocusClass }
+            : item
+        )
+      : [{ src: product.image, label: 'نمای روبه‌رو', focusClass: product.imageFocusClass }];
+
+  const safeIdx = activeImageIdx < images.length ? activeImageIdx : 0;
+  const activeSlide = images[safeIdx];
+
   const colorOptions =
     product.colors && product.colors.length > 0
       ? product.colors
@@ -59,6 +77,38 @@ export function ProductQuickView({
   const activeStock = product.available ? (product.stock[selectedSize] ?? 0) : 0;
   const isSizeOutOfStock = activeStock <= 0;
   const installment = Math.round(product.price / 4);
+
+  const goToPrev = () => {
+    setActiveImageIdx((prev) => (prev - 1 + images.length) % images.length);
+  };
+
+  const goToNext = () => {
+    setActiveImageIdx((prev) => (prev + 1) % images.length);
+  };
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    touchStartX.current = e.touches[0].clientX;
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartX.current === null || images.length <= 1) return;
+    const delta = e.changedTouches[0].clientX - touchStartX.current;
+    if (Math.abs(delta) > 40) {
+      if (delta > 0) goToNext();
+      else goToPrev();
+    }
+    touchStartX.current = null;
+  };
+
+  const handleSelectColor = (colorName: string, colorImage?: string) => {
+    setSelectedColor(colorName);
+    if (colorImage) {
+      const matchIdx = images.findIndex((slide) => slide.src === colorImage);
+      if (matchIdx >= 0) {
+        setActiveImageIdx(matchIdx);
+      }
+    }
+  };
 
   const handleRestockSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -82,7 +132,7 @@ export function ProductQuickView({
         className="animate-fade-in fixed inset-0 bg-[#302722]/50 backdrop-blur-[2px]"
       />
 
-      <div className="animate-sheet-up relative z-10 flex max-h-[92svh] w-full max-w-[820px] flex-col overflow-hidden rounded-t-3xl bg-[#F1E8DE] text-[#302722] sm:flex-row sm:rounded-2xl">
+      <div className="animate-sheet-up relative z-10 flex max-h-[92svh] w-full max-w-[840px] flex-col overflow-hidden rounded-t-3xl bg-[#F1E8DE] text-[#302722] sm:flex-row sm:rounded-2xl">
         <div className="flex justify-center pt-2.5 pb-1 sm:hidden">
           <span className="h-1 w-10 rounded-full bg-[#CDB9A8]" aria-hidden="true" />
         </div>
@@ -107,39 +157,92 @@ export function ProductQuickView({
           </button>
         </div>
 
-        {/* Multi-image gallery */}
+        {/* Multi-angle same-garment gallery */}
         <div className="flex w-full shrink-0 flex-col bg-[#E9DED2] sm:w-[46%]">
-          <div className="relative h-[260px] w-full overflow-hidden sm:h-[460px] sm:flex-1">
+          <div
+            className="relative h-[280px] w-full overflow-hidden sm:h-[460px] sm:flex-1"
+            onTouchStart={handleTouchStart}
+            onTouchEnd={handleTouchEnd}
+          >
             <img
-              src={images[activeImageIdx] ?? product.image}
-              alt={`${product.name} — تصویر ${toPersianDigits(activeImageIdx + 1)}`}
+              key={`${product.id}-${safeIdx}-${activeSlide.src}`}
+              src={activeSlide.src}
+              alt={`${product.name} — ${activeSlide.label}`}
               referrerPolicy="no-referrer"
-              className={`h-full w-full object-cover transition-opacity duration-200 ${
-                activeImageIdx === 0 ? (product.imageFocusClass ?? 'object-center') : 'object-center'
+              className={`animate-fade-in h-full w-full object-cover transition-transform duration-300 ${
+                activeSlide.focusClass ?? 'object-center'
               }`}
             />
+
+            {images.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={goToPrev}
+                  aria-label="تصویر قبلی"
+                  className="absolute right-2.5 top-1/2 z-10 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-[#F1E8DE]/85 text-[#302722] backdrop-blur-sm transition-colors hover:bg-[#F1E8DE]"
+                >
+                  <ChevronRight className="h-4 w-4" strokeWidth={1.6} />
+                </button>
+                <button
+                  type="button"
+                  onClick={goToNext}
+                  aria-label="تصویر بعدی"
+                  className="absolute left-2.5 top-1/2 z-10 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-[#F1E8DE]/85 text-[#302722] backdrop-blur-sm transition-colors hover:bg-[#F1E8DE]"
+                >
+                  <ChevronLeft className="h-4 w-4" strokeWidth={1.6} />
+                </button>
+              </>
+            )}
+
+            <div className="pointer-events-none absolute inset-x-3 bottom-3 flex items-center justify-between gap-2">
+              <span className="rounded-full bg-[#302722]/75 px-3 py-1 text-[11px] font-medium text-[#F1E8DE] backdrop-blur-sm">
+                {activeSlide.label}
+              </span>
+              {images.length > 1 && (
+                <span className="tabular-persian rounded-full bg-[#F1E8DE]/88 px-2.5 py-1 text-[11px] font-medium text-[#302722] backdrop-blur-sm">
+                  {toPersianDigits(safeIdx + 1)} / {toPersianDigits(images.length)}
+                </span>
+              )}
+            </div>
           </div>
 
           {images.length > 1 && (
-            <div className="flex items-center justify-center gap-2 border-t border-[#DCCABB] bg-[#E9DED2]/90 px-3 py-2.5">
-              {images.map((src, idx) => {
-                const active = idx === activeImageIdx;
+            <div className="flex items-start justify-center gap-2 overflow-x-auto border-t border-[#DCCABB] bg-[#E9DED2]/95 px-3 py-2.5">
+              {images.map((item, idx) => {
+                const active = idx === safeIdx;
                 return (
                   <button
                     key={`${product.id}-img-${idx}`}
                     type="button"
-                    onClick={() => setActiveImageIdx(idx)}
-                    aria-label={`نمایش تصویر ${toPersianDigits(idx + 1)}`}
-                    className={`h-14 w-11 overflow-hidden rounded-lg border transition-colors ${
-                      active ? 'border-[#302722]' : 'border-[#CDB9A8] opacity-70 hover:opacity-100'
-                    }`}
+                    onClick={() => {
+                      setActiveImageIdx(idx);
+                      if (item.colorName) setSelectedColor(item.colorName);
+                    }}
+                    aria-label={`نمایش ${item.label}`}
+                    className="flex w-14 shrink-0 flex-col items-center gap-1"
                   >
-                    <img
-                      src={src}
-                      alt=""
-                      referrerPolicy="no-referrer"
-                      className="h-full w-full object-cover"
-                    />
+                    <span
+                      className={`block h-14 w-12 overflow-hidden rounded-lg border transition-colors ${
+                        active
+                          ? 'border-[#302722]'
+                          : 'border-[#CDB9A8] opacity-70 hover:opacity-100'
+                      }`}
+                    >
+                      <img
+                        src={item.src}
+                        alt=""
+                        referrerPolicy="no-referrer"
+                        className={`h-full w-full object-cover ${item.focusClass ?? 'object-center'}`}
+                      />
+                    </span>
+                    <span
+                      className={`line-clamp-1 w-full text-center text-[9px] leading-tight ${
+                        active ? 'font-medium text-[#302722]' : 'text-[#51463F]'
+                      }`}
+                    >
+                      {item.label}
+                    </span>
                   </button>
                 );
               })}
@@ -195,16 +298,13 @@ export function ProductQuickView({
                   انتخاب رنگ
                 </span>
                 <div className="flex flex-wrap items-center gap-2">
-                  {colorOptions.map((c, idx) => {
+                  {colorOptions.map((c) => {
                     const active = selectedColor === c.name;
                     return (
                       <button
                         key={c.name}
                         type="button"
-                        onClick={() => {
-                          setSelectedColor(c.name);
-                          if (images[idx]) setActiveImageIdx(idx);
-                        }}
+                        onClick={() => handleSelectColor(c.name, c.image)}
                         aria-pressed={active}
                         className={`inline-flex min-h-[38px] items-center gap-2 rounded-full border px-3 py-1 text-[12px] transition-colors ${
                           active

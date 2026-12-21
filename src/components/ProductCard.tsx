@@ -90,19 +90,38 @@ export function ProductCard({
         <h3 className="line-clamp-1 text-[14px] font-medium text-[#302722] sm:text-[15px]">
           {product.name}
         </h3>
-        <p className="mt-0.5 line-clamp-1 text-[12px] text-[#51463F]">
-          {product.colorName}
-          {isLowStock && (
-            <>
-              <span aria-hidden="true" className="mx-1.5 text-[#A99A8B]">
-                ·
-              </span>
-              <span className="tabular-persian">
-                تنها {toPersianDigits(totalStock)} عدد باقی مانده
-              </span>
-            </>
+        <div className="mt-1 flex flex-wrap items-center gap-2">
+          {product.colors && product.colors.length > 1 && (
+            <span
+              className="inline-flex items-center gap-1"
+              aria-label={`${toPersianDigits(product.colors.length)} رنگ`}
+            >
+              {product.colors.slice(0, 4).map((color) => (
+                <span
+                  key={color.name}
+                  className="h-2.5 w-2.5 rounded-full border border-[#302722]/25"
+                  style={{ backgroundColor: color.hex }}
+                  title={color.name}
+                />
+              ))}
+            </span>
           )}
-        </p>
+          <p className="line-clamp-1 text-[12px] text-[#51463F]">
+            {product.colors && product.colors.length > 1
+              ? `${toPersianDigits(product.colors.length)} رنگ`
+              : product.colorName}
+            {isLowStock && (
+              <>
+                <span aria-hidden="true" className="mx-1.5 text-[#A99A8B]">
+                  ·
+                </span>
+                <span className="tabular-persian">
+                  تنها {toPersianDigits(totalStock)} عدد باقی مانده
+                </span>
+              </>
+            )}
+          </p>
+        </div>
         <p className="tabular-persian mt-1.5 text-[14px] font-semibold text-[#302722] sm:text-[15px]">
           {isOutOfStock ? 'ناموجود' : formatToman(product.price)}
         </p>

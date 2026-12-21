@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { MessageCircle, X } from 'lucide-react';
 import { AccountModal } from './components/AccountModal';
 import { AdminModal } from './components/AdminModal';
 import { BrandBenefits } from './components/BrandBenefits';
@@ -16,6 +17,7 @@ import { SearchOverlay } from './components/SearchOverlay';
 import { SupportModal } from './components/SupportModal';
 import {
   CATEGORIES,
+  COLLECTION_TITLE,
   INITIAL_DISCOUNT_CODES,
   INITIAL_PRODUCTS,
 } from './data/catalog';
@@ -36,7 +38,7 @@ import type {
 import { toPersianDigits } from './utils/format';
 
 const STORAGE_KEYS = {
-  products: 'parand_products_v2',
+  products: 'parand_products_v3',
   wishlist: 'noire_wishlist_v1',
   cart: 'parand_cart_v2',
   orders: 'parand_orders_v1',
@@ -102,6 +104,8 @@ export default function App() {
   const [isAccountOpen, setIsAccountOpen] = useState(false);
   const [isAdminOpen, setIsAdminOpen] = useState(false);
   const [isSupportOpen, setIsSupportOpen] = useState(false);
+  const [showFloatingSupport, setShowFloatingSupport] = useState(false);
+  const [floatingSupportDismissed, setFloatingSupportDismissed] = useState(false);
   const [activeProduct, setActiveProduct] = useState<Product | null>(null);
   const [infoModal, setInfoModal] = useState<InfoModalType>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -211,6 +215,46 @@ export default function App() {
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     };
   }, []);
+
+  // Occasional floating support button (not permanently pinned)
+  useEffect(() => {
+    if (floatingSupportDismissed || hasOverlay) {
+      setShowFloatingSupport(false);
+      return;
+    }
+
+    let hideTimer: number | null = null;
+    let cycleTimer: number | null = null;
+
+    const triggerOnce = () => {
+      setShowFloatingSupport(true);
+      if (hideTimer) window.clearTimeout(hideTimer);
+      hideTimer = window.setTimeout(() => {
+        setShowFloatingSupport(false);
+        cycleTimer = window.setTimeout(triggerOnce, 45000);
+      }, 16000);
+    };
+
+    const initialTimer = window.setTimeout(triggerOnce, 8000);
+
+    const handleScroll = () => {
+      if (window.scrollY > 380 && !showFloatingSupport) {
+        window.clearTimeout(initialTimer);
+        window.removeEventListener('scroll', handleScroll);
+        triggerOnce();
+      }
+    };
+    window.addEventListener('scroll', handleScroll, { passive: true });
+
+    return () => {
+      window.clearTimeout(initialTimer);
+      if (hideTimer) window.clearTimeout(hideTimer);
+      if (cycleTimer) window.clearTimeout(cycleTimer);
+      window.removeEventListener('scroll', handleScroll);
+    };
+    // Intentionally excludes showFloatingSupport so toggling visibility doesn't reset the cycle
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [floatingSupportDismissed, hasOverlay]);
 
   const scrollToSection = useCallback((sectionId: string) => {
     const target = document.getElementById(sectionId);
@@ -415,14 +459,6 @@ export default function App() {
     [cartItems]
   );
 
-  const featuredProducts = useMemo(() => {
-    const preferredIds = ['p-coat-noura', 'p-dress-ava', 'p-blazer-nazanin'];
-    const found = preferredIds
-      .map((id) => products.find((p) => p.id === id))
-      .filter((p): p is Product => Boolean(p));
-    return found.length >= 1 ? found : products.slice(0, 3);
-  }, [products]);
-
   const visibleProducts = useMemo(() => {
     let list = [...products];
     if (wishlistOnly) {
@@ -472,10 +508,10 @@ export default function App() {
       />
 
       <main>
-        {/* Garment-first Hero Showcase */}
+        {/* Seasonal Collection Header */}
         <HeroCarousel
-          featuredProducts={featuredProducts}
-          onSelectProduct={openProduct}
+          title={COLLECTION_TITLE}
+          productCount={products.length}
           onBrowseAll={() => {
             setWishlistOnly(false);
             setSelectedCategory('all');
@@ -739,6 +775,34 @@ export default function App() {
       />
 
       <InfoModal type={infoModal} onClose={() => setInfoModal(null)} />
+
+      {showFloatingSupport && !hasOverlay && !toast && (
+        <div className="animate-fade-slide-up fixed bottom-5 left-4 z-40 flex items-center gap-1 rounded-full border border-[#CDB9A8] bg-[#302722] p-1 text-[#F1E8DE] shadow-lg sm:bottom-6 sm:left-6">
+          <button
+            type="button"
+            onClick={() => {
+              setShowFloatingSupport(false);
+              setIsSupportOpen(true);
+            }}
+            aria-label="باز کردن پشتیبانی"
+            className="inline-flex min-h-[40px] items-center gap-2 rounded-full px-3.5 text-[12px] font-medium transition-colors hover:bg-[#51463F]"
+          >
+            <MessageCircle className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+            <span className="whitespace-nowrap">پشتیبانی</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setFloatingSupportDismissed(true);
+              setShowFloatingSupport(false);
+            }}
+            aria-label="بستن دکمه شناور پشتیبانی"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#E9DED2]/80 transition-colors hover:bg-[#51463F] hover:text-[#F1E8DE]"
+          >
+            <X className="h-3.5 w-3.5" strokeWidth={1.6} />
+          </button>
+        </div>
+      )}
 
       {toast && (
         <div

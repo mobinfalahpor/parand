@@ -29,6 +29,14 @@ export interface CategoryItem {
 export interface ProductColorOption {
   name: string;
   hex: string;
+  image?: string;
+}
+
+export interface ProductGalleryItem {
+  src: string;
+  label: string;
+  focusClass?: string;
+  colorName?: string;
 }
 
 export interface Product {
@@ -38,7 +46,7 @@ export interface Product {
   categoryLabel: string;
   price: number;
   image: string;
-  gallery?: string[];
+  gallery?: ProductGalleryItem[];
   imageFocusClass?: string;
   colorName: string;
   colors?: ProductColorOption[];
