@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Heart } from 'lucide-react';
 import type { Product } from '../types';
-import { formatToman } from '../utils/format';
+import { formatToman, toPersianDigits } from '../utils/format';
 import { CategoryIcon } from './Icons';
 
 interface ProductCardProps {
@@ -19,6 +19,12 @@ export function ProductCard({
 }: ProductCardProps) {
   const [imgError, setImgError] = useState(false);
   const installmentAmount = Math.round(product.price / 4);
+  const totalStock = product.sizes.reduce(
+    (sum, size) => sum + (product.stock[size] ?? 0),
+    0
+  );
+  const isOutOfStock = !product.available || totalStock === 0;
+  const isLowStock = !isOutOfStock && totalStock <= 2;
 
   return (
     <article className="group flex flex-col">
@@ -42,11 +48,17 @@ export function ProductCard({
               referrerPolicy="no-referrer"
               onError={() => setImgError(true)}
               className={`h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03] ${
-                product.imageFocusClass ?? 'object-center'
-              }`}
+                isOutOfStock ? 'opacity-65' : ''
+              } ${product.imageFocusClass ?? 'object-center'}`}
             />
           )}
         </button>
+
+        {isOutOfStock && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-[#302722]/78 py-1.5 text-center text-[11px] font-medium text-[#F1E8DE]">
+            ناموجود
+          </div>
+        )}
 
         <button
           type="button"
@@ -80,13 +92,25 @@ export function ProductCard({
         </h3>
         <p className="mt-0.5 line-clamp-1 text-[12px] text-[#51463F]">
           {product.colorName}
+          {isLowStock && (
+            <>
+              <span aria-hidden="true" className="mx-1.5 text-[#A99A8B]">
+                ·
+              </span>
+              <span className="tabular-persian">
+                تنها {toPersianDigits(totalStock)} عدد باقی مانده
+              </span>
+            </>
+          )}
         </p>
         <p className="tabular-persian mt-1.5 text-[14px] font-semibold text-[#302722] sm:text-[15px]">
-          {formatToman(product.price)}
+          {isOutOfStock ? 'ناموجود' : formatToman(product.price)}
         </p>
-        <p className="tabular-persian mt-0.5 line-clamp-1 text-[11px] text-[#51463F]">
-          ۴ قسط ماهانه {formatToman(installmentAmount)}
-        </p>
+        {!isOutOfStock && (
+          <p className="tabular-persian mt-0.5 line-clamp-1 text-[11px] text-[#51463F]">
+            ۴ قسط ماهانه {formatToman(installmentAmount)}
+          </p>
+        )}
       </button>
     </article>
   );

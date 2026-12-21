@@ -6,6 +6,10 @@ export type SortOption = 'newest' | 'price-asc' | 'price-desc';
 
 export type PaymentMethod = 'bank' | 'torobpay' | 'digipay';
 
+export type OrderStatus = 'preparing' | 'shipped' | 'delivered';
+
+export type ShippingMethodId = 'tehran' | 'karaj' | 'other' | 'tipax';
+
 export type InfoModalType =
   | 'about'
   | 'faq'
@@ -22,6 +26,11 @@ export interface CategoryItem {
   title: string;
 }
 
+export interface ProductColorOption {
+  name: string;
+  hex: string;
+}
+
 export interface Product {
   id: string;
   name: string;
@@ -29,12 +38,15 @@ export interface Product {
   categoryLabel: string;
   price: number;
   image: string;
+  gallery?: string[];
   imageFocusClass?: string;
   colorName: string;
+  colors?: ProductColorOption[];
   lengthInfo: string;
   fitInfo: string;
   description: string;
   sizes: ProductSize[];
+  stock: Record<ProductSize, number>;
   available: boolean;
 }
 
@@ -50,5 +62,69 @@ export interface HeroSlide {
 export interface CartItem {
   productId: string;
   size: ProductSize;
+  colorName: string;
   quantity: number;
+}
+
+export interface SavedAddress {
+  id: string;
+  label: string;
+  fullName: string;
+  phone: string;
+  city: string;
+  shippingZone: ShippingMethodId;
+  address: string;
+  postalCode: string;
+}
+
+export interface OrderRecord {
+  id: string;
+  createdAt: string;
+  fullName: string;
+  phone: string;
+  city: string;
+  address: string;
+  postalCode: string;
+  shippingZone: ShippingMethodId;
+  shippingLabel: string;
+  shippingCost: number;
+  paymentMethod: PaymentMethod;
+  subtotal: number;
+  discountCode?: string;
+  discountAmount: number;
+  total: number;
+  status: OrderStatus;
+  trackingCode: string;
+  items: {
+    productId: string;
+    name: string;
+    size: ProductSize;
+    colorName: string;
+    quantity: number;
+    unitPrice: number;
+    image: string;
+  }[];
+}
+
+export interface DiscountCode {
+  code: string;
+  type: 'percent' | 'fixed';
+  value: number;
+  active: boolean;
+  label: string;
+}
+
+export interface RestockAlert {
+  id: string;
+  productId: string;
+  productName: string;
+  size: ProductSize;
+  contact: string;
+  createdAt: string;
+}
+
+export interface UserAccount {
+  phone: string;
+  fullName: string;
+  isLoggedIn: boolean;
 }

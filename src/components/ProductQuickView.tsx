@@ -1,36 +1,72 @@
 import { useEffect, useState } from 'react';
-import { Heart, Ruler, X } from 'lucide-react';
+import { Bell, Heart, MessageCircle, Ruler, Share2, X } from 'lucide-react';
 import type { Product, ProductSize } from '../types';
-import { formatToman } from '../utils/format';
+import { formatToman, toPersianDigits } from '../utils/format';
 
 interface ProductQuickViewProps {
   product: Product | null;
   isWishlisted: boolean;
+  defaultContact?: string;
   onClose: () => void;
   onToggleWishlist: (productId: string) => void;
-  onAddToCart: (product: Product, size: ProductSize) => void;
+  onAddToCart: (product: Product, size: ProductSize, colorName: string) => void;
   onOpenSizeGuide: () => void;
+  onOpenSupport: () => void;
+  onSubscribeRestock: (product: Product, size: ProductSize, contact: string) => void;
+  onShareProduct: (product: Product) => void;
 }
 
 export function ProductQuickView({
   product,
   isWishlisted,
+  defaultContact = '',
   onClose,
   onToggleWishlist,
   onAddToCart,
   onOpenSizeGuide,
+  onOpenSupport,
+  onSubscribeRestock,
+  onShareProduct,
 }: ProductQuickViewProps) {
   const [selectedSize, setSelectedSize] = useState<ProductSize>('۳۸');
+  const [selectedColor, setSelectedColor] = useState('');
+  const [activeImageIdx, setActiveImageIdx] = useState(0);
+  const [restockContact, setRestockContact] = useState(defaultContact);
+  const [restockDone, setRestockDone] = useState(false);
 
   useEffect(() => {
-    if (product) {
-      setSelectedSize(product.sizes[1] ?? product.sizes[0]);
-    }
-  }, [product]);
+    if (!product) return;
+    const firstAvailableSize =
+      product.sizes.find((s) => (product.stock[s] ?? 0) > 0) ?? product.sizes[0];
+    setSelectedSize(firstAvailableSize);
+    setSelectedColor(product.colors?.[0]?.name ?? product.colorName);
+    setActiveImageIdx(0);
+    setRestockContact(defaultContact);
+    setRestockDone(false);
+  }, [product, defaultContact]);
 
   if (!product) return null;
 
+  const images =
+    product.gallery && product.gallery.length > 0
+      ? product.gallery
+      : [product.image];
+  const colorOptions =
+    product.colors && product.colors.length > 0
+      ? product.colors
+      : [{ name: product.colorName, hex: '#CDB9A8' }];
+
+  const activeStock = product.available ? (product.stock[selectedSize] ?? 0) : 0;
+  const isSizeOutOfStock = activeStock <= 0;
   const installment = Math.round(product.price / 4);
+
+  const handleRestockSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = restockContact.trim();
+    if (trimmed.length < 6) return;
+    onSubscribeRestock(product, selectedSize, trimmed);
+    setRestockDone(true);
+  };
 
   return (
     <div
@@ -46,59 +82,99 @@ export function ProductQuickView({
         className="animate-fade-in fixed inset-0 bg-[#302722]/50 backdrop-blur-[2px]"
       />
 
-      <div className="animate-sheet-up relative z-10 flex max-h-[90svh] w-full max-w-[780px] flex-col overflow-hidden rounded-t-3xl bg-[#F1E8DE] text-[#302722] sm:flex-row sm:rounded-2xl">
+      <div className="animate-sheet-up relative z-10 flex max-h-[92svh] w-full max-w-[820px] flex-col overflow-hidden rounded-t-3xl bg-[#F1E8DE] text-[#302722] sm:flex-row sm:rounded-2xl">
         <div className="flex justify-center pt-2.5 pb-1 sm:hidden">
           <span className="h-1 w-10 rounded-full bg-[#CDB9A8]" aria-hidden="true" />
         </div>
 
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="بستن"
-          className="absolute left-3 top-3 z-20 inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#F1E8DE]/85 text-[#302722] backdrop-blur-sm transition-colors hover:bg-[#E9DED2]"
-        >
-          <X className="h-5 w-5" strokeWidth={1.35} />
-        </button>
-
-        <div className="relative h-[270px] w-full shrink-0 overflow-hidden bg-[#E9DED2] sm:h-auto sm:w-[48%]">
-          <img
-            src={product.image}
-            alt={product.name}
-            referrerPolicy="no-referrer"
-            className={`h-full w-full object-cover ${
-              product.imageFocusClass ?? 'object-center'
-            }`}
-          />
+        {/* Top action buttons */}
+        <div className="absolute left-3 top-3 z-20 flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => onShareProduct(product)}
+            aria-label="کپی لینک محصول"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#F1E8DE]/85 text-[#302722] backdrop-blur-sm transition-colors hover:bg-[#E9DED2]"
+          >
+            <Share2 className="h-[18px] w-[18px]" strokeWidth={1.35} />
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="بستن"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#F1E8DE]/85 text-[#302722] backdrop-blur-sm transition-colors hover:bg-[#E9DED2]"
+          >
+            <X className="h-5 w-5" strokeWidth={1.35} />
+          </button>
         </div>
 
-        <div className="flex flex-1 flex-col justify-between overflow-y-auto px-6 py-5 sm:p-8">
+        {/* Multi-image gallery */}
+        <div className="flex w-full shrink-0 flex-col bg-[#E9DED2] sm:w-[46%]">
+          <div className="relative h-[260px] w-full overflow-hidden sm:h-[460px] sm:flex-1">
+            <img
+              src={images[activeImageIdx] ?? product.image}
+              alt={`${product.name} — تصویر ${toPersianDigits(activeImageIdx + 1)}`}
+              referrerPolicy="no-referrer"
+              className={`h-full w-full object-cover transition-opacity duration-200 ${
+                activeImageIdx === 0 ? (product.imageFocusClass ?? 'object-center') : 'object-center'
+              }`}
+            />
+          </div>
+
+          {images.length > 1 && (
+            <div className="flex items-center justify-center gap-2 border-t border-[#DCCABB] bg-[#E9DED2]/90 px-3 py-2.5">
+              {images.map((src, idx) => {
+                const active = idx === activeImageIdx;
+                return (
+                  <button
+                    key={`${product.id}-img-${idx}`}
+                    type="button"
+                    onClick={() => setActiveImageIdx(idx)}
+                    aria-label={`نمایش تصویر ${toPersianDigits(idx + 1)}`}
+                    className={`h-14 w-11 overflow-hidden rounded-lg border transition-colors ${
+                      active ? 'border-[#302722]' : 'border-[#CDB9A8] opacity-70 hover:opacity-100'
+                    }`}
+                  >
+                    <img
+                      src={src}
+                      alt=""
+                      referrerPolicy="no-referrer"
+                      className="h-full w-full object-cover"
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Product Details */}
+        <div className="flex flex-1 flex-col justify-between overflow-y-auto px-6 py-5 sm:p-7">
           <div>
             <p className="text-[12px] text-[#51463F]">
               {product.categoryLabel}
               <span aria-hidden="true" className="mx-1.5 text-[#A99A8B]">
                 ·
               </span>
-              {product.colorName}
+              {selectedColor}
             </p>
-            <h2 className="mt-1.5 text-[22px] font-semibold leading-snug text-[#302722]">
+            <h2 className="mt-1 text-[21px] font-semibold leading-snug text-[#302722]">
               {product.name}
             </h2>
-            <p className="tabular-persian mt-2 text-[18px] font-semibold text-[#302722]">
+            <p className="tabular-persian mt-1.5 text-[18px] font-semibold text-[#302722]">
               {formatToman(product.price)}
             </p>
             <p className="tabular-persian mt-1 text-[12px] text-[#51463F]">
               خرید قسطی با ترب‌پی و دیجی‌پی: ۴ قسط ماهانه {formatToman(installment)}
             </p>
 
-            <p className="mt-4 text-[14px] leading-relaxed text-[#51463F]">
+            <p className="mt-3.5 text-[13px] leading-relaxed text-[#51463F]">
               {product.description}
             </p>
 
-            {/* Factual spec list */}
-            <dl className="mt-4 grid grid-cols-3 gap-x-3 gap-y-2 border-t border-[#DCCABB] pt-4 text-[12px]">
+            <dl className="mt-4 grid grid-cols-3 gap-x-3 gap-y-2 border-t border-[#DCCABB] pt-3.5 text-[12px]">
               <div>
                 <dt className="text-[#A99A8B]">رنگ</dt>
-                <dd className="mt-0.5 font-medium text-[#302722]">{product.colorName}</dd>
+                <dd className="mt-0.5 font-medium text-[#302722]">{selectedColor}</dd>
               </div>
               <div>
                 <dt className="text-[#A99A8B]">قد کار</dt>
@@ -112,71 +188,174 @@ export function ProductQuickView({
               </div>
             </dl>
 
+            {/* Color selector */}
+            {colorOptions.length > 0 && (
+              <div className="mt-4">
+                <span className="mb-2 block text-[12px] font-medium text-[#302722]">
+                  انتخاب رنگ
+                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  {colorOptions.map((c, idx) => {
+                    const active = selectedColor === c.name;
+                    return (
+                      <button
+                        key={c.name}
+                        type="button"
+                        onClick={() => {
+                          setSelectedColor(c.name);
+                          if (images[idx]) setActiveImageIdx(idx);
+                        }}
+                        aria-pressed={active}
+                        className={`inline-flex min-h-[38px] items-center gap-2 rounded-full border px-3 py-1 text-[12px] transition-colors ${
+                          active
+                            ? 'border-[#302722] bg-[#E9DED2] font-medium text-[#302722]'
+                            : 'border-[#DCCABB] text-[#51463F] hover:border-[#B9A596]'
+                        }`}
+                      >
+                        <span
+                          className="h-3.5 w-3.5 rounded-full border border-[#302722]/20"
+                          style={{ backgroundColor: c.hex }}
+                          aria-hidden="true"
+                        />
+                        <span>{c.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Size selector with live stock */}
             <div className="mt-5">
-              <div className="mb-2.5 flex items-center justify-between">
+              <div className="mb-2 flex items-center justify-between gap-2">
                 <span className="text-[13px] font-medium text-[#302722]">
                   انتخاب سایز
                 </span>
-                <button
-                  type="button"
-                  onClick={onOpenSizeGuide}
-                  className="inline-flex items-center gap-1.5 text-[12px] text-[#51463F] underline underline-offset-4 transition-colors hover:text-[#302722]"
-                >
-                  <Ruler className="h-3.5 w-3.5" strokeWidth={1.35} />
-                  <span>راهنمای سایز</span>
-                </button>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={onOpenSupport}
+                    className="inline-flex items-center gap-1 text-[12px] text-[#51463F] transition-colors hover:text-[#302722]"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5" strokeWidth={1.35} />
+                    <span>سوال درباره سایز</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onOpenSizeGuide}
+                    className="inline-flex items-center gap-1 text-[12px] text-[#51463F] underline underline-offset-4 transition-colors hover:text-[#302722]"
+                  >
+                    <Ruler className="h-3.5 w-3.5" strokeWidth={1.35} />
+                    <span>راهنمای سایز</span>
+                  </button>
+                </div>
               </div>
 
               <div className="grid grid-cols-4 gap-2">
                 {product.sizes.map((size) => {
+                  const qty = product.available ? (product.stock[size] ?? 0) : 0;
+                  const out = qty <= 0;
                   const isActive = selectedSize === size;
                   return (
                     <button
                       key={size}
                       type="button"
-                      onClick={() => setSelectedSize(size)}
+                      onClick={() => {
+                        setSelectedSize(size);
+                        setRestockDone(false);
+                      }}
                       aria-pressed={isActive}
-                      className={`tabular-persian min-h-[44px] rounded-xl border text-[14px] font-medium transition-colors ${
+                      className={`tabular-persian relative flex min-h-[46px] flex-col items-center justify-center rounded-xl border text-[14px] font-medium transition-colors ${
                         isActive
                           ? 'border-[#302722] bg-[#302722] text-[#F1E8DE]'
-                          : 'border-[#CDB9A8] bg-[#E9DED2]/40 text-[#302722] hover:border-[#302722]'
+                          : out
+                            ? 'border-[#DCCABB] bg-[#E9DED2]/30 text-[#A99A8B]'
+                            : 'border-[#CDB9A8] bg-[#E9DED2]/40 text-[#302722] hover:border-[#302722]'
                       }`}
                     >
-                      {size}
+                      <span className={out && !isActive ? 'line-through' : ''}>{size}</span>
+                      {out && (
+                        <span className={`text-[9px] font-normal ${isActive ? 'text-[#E9DED2]' : 'text-[#A99A8B]'}`}>
+                          ناموجود
+                        </span>
+                      )}
                     </button>
                   );
                 })}
               </div>
+
+              <p className="tabular-persian mt-2 text-[12px] text-[#51463F]">
+                {isSizeOutOfStock
+                  ? `سایز ${selectedSize} در حال حاضر موجود نیست.`
+                  : activeStock <= 2
+                    ? `موجودی محدود: ${toPersianDigits(activeStock)} عدد از سایز ${selectedSize} باقی مانده است.`
+                    : `موجود در انبار (${toPersianDigits(activeStock)} عدد)`}
+              </p>
             </div>
           </div>
 
-          <div className="mt-6 flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => {
-                onAddToCart(product, selectedSize);
-                onClose();
-              }}
-              className="min-h-[48px] flex-1 rounded-full bg-[#302722] px-6 text-[14px] font-medium text-[#F1E8DE] transition-colors hover:bg-[#51463F] active:scale-[0.99]"
-            >
-              افزودن به سبد خرید
-            </button>
-            <button
-              type="button"
-              onClick={() => onToggleWishlist(product.id)}
-              aria-pressed={isWishlisted}
-              aria-label={
-                isWishlisted ? 'حذف از علاقه‌مندی‌ها' : 'افزودن به علاقه‌مندی‌ها'
-              }
-              className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-[#CDB9A8] bg-[#E9DED2]/60 text-[#302722] transition-colors hover:border-[#302722]"
-            >
-              <Heart
-                className="h-5 w-5"
-                strokeWidth={1.35}
-                fill={isWishlisted ? '#302722' : 'none'}
-              />
-            </button>
-          </div>
+          {/* CTA or Back-in-Stock alert */}
+          {isSizeOutOfStock ? (
+            <div className="mt-5 rounded-xl border border-[#CDB9A8] bg-[#E9DED2]/60 p-3.5">
+              {restockDone ? (
+                <p className="flex items-center justify-center gap-2 text-[13px] font-medium text-[#302722]">
+                  <Bell className="h-4 w-4" strokeWidth={1.4} />
+                  <span>درخواست اطلاع‌رسانی موجودی ثبت شد.</span>
+                </p>
+              ) : (
+                <form onSubmit={handleRestockSubmit} className="space-y-2.5">
+                  <p className="text-[12px] font-medium text-[#302722]">
+                    موجود شد خبرم کن (سایز {selectedSize})
+                  </p>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={restockContact}
+                      onChange={(e) => setRestockContact(e.target.value)}
+                      placeholder="0912... یا ایمیل"
+                      required
+                      className="min-h-[42px] flex-1 rounded-full border border-[#CDB9A8] bg-[#F1E8DE] px-4 text-left text-[13px] text-[#302722] placeholder:text-[#A99A8B] focus:border-[#302722] focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      className="min-h-[42px] whitespace-nowrap shrink-0 rounded-full bg-[#302722] px-5 text-[12px] font-medium text-[#F1E8DE] hover:bg-[#51463F]"
+                    >
+                      ثبت
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+          ) : (
+            <div className="mt-5 flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  onAddToCart(product, selectedSize, selectedColor);
+                  onClose();
+                }}
+                className="min-h-[48px] flex-1 rounded-full bg-[#302722] px-6 text-[14px] font-medium text-[#F1E8DE] transition-colors hover:bg-[#51463F] active:scale-[0.99]"
+              >
+                افزودن به سبد خرید
+              </button>
+              <button
+                type="button"
+                onClick={() => onToggleWishlist(product.id)}
+                aria-pressed={isWishlisted}
+                aria-label={
+                  isWishlisted ? 'حذف از علاقه‌مندی‌ها' : 'افزودن به علاقه‌مندی‌ها'
+                }
+                className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-[#CDB9A8] bg-[#E9DED2]/60 text-[#302722] transition-colors hover:border-[#302722]"
+              >
+                <Heart
+                  className="h-5 w-5"
+                  strokeWidth={1.35}
+                  fill={isWishlisted ? '#302722' : 'none'}
+                />
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>

@@ -96,7 +96,7 @@ export function InfoModal({ type, onClose }: InfoModalProps) {
             <div className="py-3.5 first:pt-0">
               <h3 className="font-medium text-[#302722]">زمان ارسال سفارش‌ها چقدر است؟</h3>
               <p className="mt-1.5 text-[13px] leading-relaxed text-[#51463F]">
-                سفارش‌های تهران ظرف ۲۴ تا ۴۸ ساعت کاری و سفارش‌های سایر شهرها ظرف ۳ تا ۵ روز کاری ارسال می‌شوند.
+                سفارش‌های تهران با پیک (۱ تا ۲ روز کاری)، کرج و حومه (۲ تا ۳ روز کاری)، سایر شهرها با پست پیشتاز (۳ تا ۵ روز کاری) و یا با تیپاکس به‌صورت پس‌کرایه (۲ تا ۴ روز کاری) ارسال می‌شوند.
               </p>
             </div>
             <div className="py-3.5">

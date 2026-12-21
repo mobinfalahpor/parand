@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
-import { CATEGORIES, PRODUCTS } from '../data/catalog';
+import { CATEGORIES } from '../data/catalog';
 import type { CategoryId, Product } from '../types';
 import { formatToman, normalizePersianText } from '../utils/format';
 
 interface SearchOverlayProps {
   isOpen: boolean;
+  products: Product[];
   onClose: () => void;
   onSelectProduct: (product: Product) => void;
   onSelectCategory: (category: CategoryId) => void;
@@ -13,6 +14,7 @@ interface SearchOverlayProps {
 
 export function SearchOverlay({
   isOpen,
+  products,
   onClose,
   onSelectProduct,
   onSelectCategory,
@@ -34,13 +36,13 @@ export function SearchOverlay({
   const results = useMemo(() => {
     const normalized = normalizePersianText(query);
     if (!normalized) return [];
-    return PRODUCTS.filter((p) => {
+    return products.filter((p) => {
       const haystack = normalizePersianText(
         `${p.name} ${p.categoryLabel} ${p.colorName} ${p.fitInfo}`
       );
       return haystack.includes(normalized);
     });
-  }, [query]);
+  }, [query, products]);
 
   if (!isOpen) return null;
 

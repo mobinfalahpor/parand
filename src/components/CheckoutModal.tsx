@@ -1,18 +1,36 @@
-import { useMemo, useState } from 'react';
-import { ArrowRight, CheckCircle2, CreditCard, ShieldCheck, X, XCircle } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import {
-  FREE_SHIPPING_THRESHOLD,
-  PRODUCTS,
-  SHIPPING_COST,
-} from '../data/catalog';
-import type { CartItem, PaymentMethod } from '../types';
+  ArrowRight,
+  CheckCircle2,
+  CreditCard,
+  Printer,
+  ShieldCheck,
+  X,
+  XCircle,
+} from 'lucide-react';
+import { FREE_SHIPPING_THRESHOLD, SHIPPING_ZONES } from '../data/catalog';
+import type {
+  CartItem,
+  DiscountCode,
+  OrderRecord,
+  PaymentMethod,
+  Product,
+  SavedAddress,
+  ShippingMethodId,
+  UserAccount,
+} from '../types';
 import { formatToman, toPersianDigits } from '../utils/format';
 
 interface CheckoutModalProps {
   isOpen: boolean;
   items: CartItem[];
+  products: Product[];
+  appliedCode: DiscountCode | null;
+  account: UserAccount | null;
+  savedAddresses: SavedAddress[];
   onClose: () => void;
-  onOrderSuccess: () => void;
+  onOrderCreated: (order: OrderRecord) => void;
+  onViewOrders: () => void;
 }
 
 type CheckoutStep = 'info' | 'gateway' | 'success' | 'cancelled';
@@ -20,34 +38,63 @@ type CheckoutStep = 'info' | 'gateway' | 'success' | 'cancelled';
 export function CheckoutModal({
   isOpen,
   items,
+  products,
+  appliedCode,
+  account,
+  savedAddresses,
   onClose,
-  onOrderSuccess,
+  onOrderCreated,
+  onViewOrders,
 }: CheckoutModalProps) {
   const [step, setStep] = useState<CheckoutStep>('info');
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [city, setCity] = useState('تهران');
+  const [shippingZone, setShippingZone] = useState<ShippingMethodId>('tehran');
   const [address, setAddress] = useState('');
   const [postalCode, setPostalCode] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('bank');
   const [error, setError] = useState<string | null>(null);
   const [orderCode, setOrderCode] = useState('');
+  const [createdOrder, setCreatedOrder] = useState<OrderRecord | null>(null);
 
-  const { subtotal, shippingCost, total, installment, itemCount } = useMemo(() => {
-    const sub = items.reduce((sum, item) => {
-      const product = PRODUCTS.find((p) => p.id === item.productId);
-      return product ? sum + product.price * item.quantity : sum;
-    }, 0);
-    const ship = sub === 0 || sub >= FREE_SHIPPING_THRESHOLD ? 0 : SHIPPING_COST;
-    const sumTotal = sub + ship;
-    return {
-      subtotal: sub,
-      shippingCost: ship,
-      total: sumTotal,
-      installment: Math.round(sumTotal / 4),
-      itemCount: items.reduce((sum, item) => sum + item.quantity, 0),
-    };
-  }, [items]);
+  useEffect(() => {
+    if (!isOpen) return;
+    if (account?.isLoggedIn) {
+      if (!fullName && account.fullName) setFullName(account.fullName);
+      if (!phone && account.phone) setPhone(account.phone);
+    }
+  }, [isOpen, account, fullName, phone]);
+
+  const { subtotal, discountAmount, shippingCost, selectedZone, total, installment, itemCount } =
+    useMemo(() => {
+      const sub = items.reduce((sum, item) => {
+        const product = products.find((p) => p.id === item.productId);
+        return product ? sum + product.price * item.quantity : sum;
+      }, 0);
+      const disc = appliedCode
+        ? appliedCode.type === 'percent'
+          ? Math.round((sub * appliedCode.value) / 100)
+          : Math.min(sub, appliedCode.value)
+        : 0;
+      const afterDisc = Math.max(0, sub - disc);
+      const zone =
+        SHIPPING_ZONES.find((z) => z.id === shippingZone) ?? SHIPPING_ZONES[0];
+      const ship =
+        zone.payOnDelivery || afterDisc === 0 || afterDisc >= FREE_SHIPPING_THRESHOLD
+          ? 0
+          : zone.cost;
+      const sumTotal = afterDisc + ship;
+      return {
+        subtotal: sub,
+        discountAmount: disc,
+        shippingCost: ship,
+        selectedZone: zone,
+        total: sumTotal,
+        installment: Math.round(sumTotal / 4),
+        itemCount: items.reduce((sum, item) => sum + item.quantity, 0),
+      };
+    }, [items, products, appliedCode, shippingZone]);
 
   if (!isOpen) return null;
 
@@ -60,7 +107,17 @@ export function CheckoutModal({
   const resetAndClose = () => {
     setStep('info');
     setError(null);
+    setCreatedOrder(null);
     onClose();
+  };
+
+  const applySavedAddress = (addr: SavedAddress) => {
+    setFullName(addr.fullName);
+    setPhone(addr.phone);
+    setCity(addr.city);
+    setShippingZone(addr.shippingZone);
+    setAddress(addr.address);
+    setPostalCode(addr.postalCode);
   };
 
   const handleGoToGateway = (e: React.FormEvent) => {
@@ -85,8 +142,46 @@ export function CheckoutModal({
   };
 
   const handleConfirmDemoPayment = () => {
+    const detailed = items
+      .map((item) => {
+        const product = products.find((p) => p.id === item.productId);
+        if (!product) return null;
+        return {
+          productId: product.id,
+          name: product.name,
+          size: item.size,
+          colorName: item.colorName,
+          quantity: item.quantity,
+          unitPrice: product.price,
+          image: product.image,
+        };
+      })
+      .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
+
+    const newOrder: OrderRecord = {
+      id: orderCode,
+      createdAt: new Date().toLocaleDateString('fa-IR'),
+      fullName: fullName.trim(),
+      phone: phone.trim(),
+      city: city.trim(),
+      address: address.trim(),
+      postalCode: postalCode.trim(),
+      shippingZone,
+      shippingLabel: selectedZone.label,
+      shippingCost,
+      paymentMethod,
+      subtotal,
+      discountCode: appliedCode?.code,
+      discountAmount,
+      total,
+      status: 'preparing',
+      trackingCode: `TRK-${Math.floor(100000 + Math.random() * 900000)}`,
+      items: detailed,
+    };
+
+    setCreatedOrder(newOrder);
+    onOrderCreated(newOrder);
     setStep('success');
-    onOrderSuccess();
   };
 
   return (
@@ -103,24 +198,23 @@ export function CheckoutModal({
         className="animate-fade-in fixed inset-0 bg-[#302722]/55 backdrop-blur-[2px]"
       />
 
-      <div className="animate-sheet-up relative z-10 flex max-h-[92svh] w-full max-w-[540px] flex-col overflow-hidden rounded-t-3xl bg-[#F1E8DE] text-[#302722] sm:rounded-2xl">
-        {/* Header */}
+      <div className="animate-sheet-up relative z-10 flex max-h-[92svh] w-full max-w-[560px] flex-col overflow-hidden rounded-t-3xl bg-[#F1E8DE] text-[#302722] sm:rounded-2xl">
         <div className="flex h-14 shrink-0 items-center justify-between border-b border-[#DCCABB] px-5">
           <div className="flex items-center gap-2">
             {step === 'gateway' && (
               <button
                 type="button"
                 onClick={() => setStep('info')}
-                aria-label="بازگشت به اطلاعات ارسال"
+                aria-label="بازگشت"
                 className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[#302722] hover:bg-[#E9DED2]"
               >
                 <ArrowRight className="h-4 w-4" strokeWidth={1.5} />
               </button>
             )}
             <h2 className="text-[16px] font-semibold">
-              {step === 'info' && 'اطلاعات ارسال و روش پرداخت'}
+              {step === 'info' && 'اطلاعات ارسال و پرداخت'}
               {step === 'gateway' && 'درگاه پرداخت آزمایشی'}
-              {step === 'success' && 'رسید سفارش آزمایشی'}
+              {step === 'success' && 'فاکتور و رسید سفارش آزمایشی'}
               {step === 'cancelled' && 'پرداخت لغو شد'}
             </h2>
           </div>
@@ -134,17 +228,37 @@ export function CheckoutModal({
           </button>
         </div>
 
-        {/* Body */}
         <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-6">
           {step === 'info' && (
-            <form id="demo-checkout-form" onSubmit={handleGoToGateway} className="space-y-5">
-              <div className="rounded-xl border border-[#DCCABB] bg-[#E9DED2]/55 px-4 py-3 text-[12px] leading-relaxed text-[#51463F]">
-                این بخش فقط برای تست مسیر خرید است و هیچ مبلغ واقعی از حساب شما کسر نمی‌شود.
+            <form id="demo-checkout-form" onSubmit={handleGoToGateway} className="space-y-4">
+              <div className="rounded-xl border border-[#DCCABB] bg-[#E9DED2]/55 px-4 py-2.5 text-[12px] text-[#51463F]">
+                این فرآیند آزمایشی است و هیچ مبلغ واقعی از حساب شما کسر نمی‌شود.
               </div>
 
-              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+              {/* Saved addresses quick pick */}
+              {savedAddresses.length > 0 && (
                 <div>
-                  <label htmlFor="chk-name" className="mb-1.5 block text-[12px] font-medium text-[#302722]">
+                  <p className="mb-2 text-[12px] font-medium text-[#302722]">
+                    انتخاب از آدرس‌های ذخیره‌شده
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {savedAddresses.map((addr) => (
+                      <button
+                        key={addr.id}
+                        type="button"
+                        onClick={() => applySavedAddress(addr)}
+                        className="min-h-[36px] rounded-full border border-[#CDB9A8] bg-[#E9DED2]/60 px-3.5 text-[12px] text-[#302722] hover:border-[#302722]"
+                      >
+                        {addr.label} ({addr.city})
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="chk-name" className="mb-1 block text-[12px] font-medium text-[#302722]">
                     نام و نام خانوادگی
                   </label>
                   <input
@@ -157,7 +271,7 @@ export function CheckoutModal({
                   />
                 </div>
                 <div>
-                  <label htmlFor="chk-phone" className="mb-1.5 block text-[12px] font-medium text-[#302722]">
+                  <label htmlFor="chk-phone" className="mb-1 block text-[12px] font-medium text-[#302722]">
                     شماره موبایل
                   </label>
                   <input
@@ -173,9 +287,53 @@ export function CheckoutModal({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+              {/* City / Shipping Zone selector */}
+              <div>
+                <p className="mb-1.5 text-[12px] font-medium text-[#302722]">
+                  روش و منطقه ارسال
+                </p>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {SHIPPING_ZONES.map((zone) => {
+                    const active = shippingZone === zone.id;
+                    const free =
+                      !zone.payOnDelivery &&
+                      subtotal - discountAmount >= FREE_SHIPPING_THRESHOLD;
+                    return (
+                      <button
+                        key={zone.id}
+                        type="button"
+                        onClick={() => {
+                          setShippingZone(zone.id);
+                          if (zone.id === 'tehran') setCity('تهران');
+                          else if (zone.id === 'karaj') setCity('کرج');
+                        }}
+                        aria-pressed={active}
+                        className={`rounded-xl border px-3 py-2.5 text-right transition-colors ${
+                          active
+                            ? 'border-[#302722] bg-[#E9DED2]'
+                            : 'border-[#DCCABB] bg-[#F1E8DE] hover:border-[#B9A596]'
+                        }`}
+                      >
+                        <p className="text-[12px] font-semibold text-[#302722]">
+                          {zone.label}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-[#51463F]">{zone.eta}</p>
+                        <p className="tabular-persian mt-1 text-[11px] font-medium text-[#302722]">
+                          {zone.payOnDelivery
+                            ? 'پس‌کرایه (پرداخت در محل)'
+                            : free
+                              ? 'رایگان'
+                              : formatToman(zone.cost)}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label htmlFor="chk-city" className="mb-1.5 block text-[12px] font-medium text-[#302722]">
+                  <label htmlFor="chk-city" className="mb-1 block text-[12px] font-medium text-[#302722]">
                     شهر
                   </label>
                   <input
@@ -187,7 +345,7 @@ export function CheckoutModal({
                   />
                 </div>
                 <div>
-                  <label htmlFor="chk-postal" className="mb-1.5 block text-[12px] font-medium text-[#302722]">
+                  <label htmlFor="chk-postal" className="mb-1 block text-[12px] font-medium text-[#302722]">
                     کد پستی (اختیاری)
                   </label>
                   <input
@@ -204,7 +362,7 @@ export function CheckoutModal({
               </div>
 
               <div>
-                <label htmlFor="chk-address" className="mb-1.5 block text-[12px] font-medium text-[#302722]">
+                <label htmlFor="chk-address" className="mb-1 block text-[12px] font-medium text-[#302722]">
                   نشانی کامل
                 </label>
                 <textarea
@@ -217,9 +375,8 @@ export function CheckoutModal({
                 />
               </div>
 
-              {/* Payment method selector */}
               <div>
-                <p className="mb-2.5 text-[13px] font-medium text-[#302722]">
+                <p className="mb-2 text-[13px] font-medium text-[#302722]">
                   انتخاب روش پرداخت
                 </p>
                 <div className="space-y-2">
@@ -256,7 +413,7 @@ export function CheckoutModal({
                         }`}
                       >
                         <div>
-                          <p className="text-[14px] font-medium text-[#302722]">
+                          <p className="text-[13px] font-medium text-[#302722]">
                             {option.title}
                           </p>
                           <p className="tabular-persian mt-0.5 text-[12px] text-[#51463F]">
@@ -284,16 +441,25 @@ export function CheckoutModal({
                 </p>
               )}
 
-              {/* Totals */}
-              <div className="space-y-1.5 border-t border-[#DCCABB] pt-4 text-[13px]">
+              <div className="space-y-1.5 border-t border-[#DCCABB] pt-3.5 text-[13px]">
                 <div className="flex justify-between text-[#51463F]">
                   <span>جمع {toPersianDigits(itemCount)} کالا</span>
                   <span className="tabular-persian">{formatToman(subtotal)}</span>
                 </div>
+                {discountAmount > 0 && (
+                  <div className="flex justify-between text-[#302722]">
+                    <span>کد تخفیف ({appliedCode?.code})</span>
+                    <span className="tabular-persian">-{formatToman(discountAmount)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between text-[#51463F]">
-                  <span>ارسال</span>
+                  <span>{selectedZone.label}</span>
                   <span className="tabular-persian">
-                    {shippingCost === 0 ? 'رایگان' : formatToman(shippingCost)}
+                    {selectedZone.payOnDelivery
+                      ? 'پس‌کرایه'
+                      : shippingCost === 0
+                        ? 'رایگان'
+                        : formatToman(shippingCost)}
                   </span>
                 </div>
                 <div className="flex justify-between pt-1.5 text-[15px] font-semibold text-[#302722]">
@@ -329,11 +495,11 @@ export function CheckoutModal({
                   <dd className="font-medium text-[#302722]">پرند استایل</dd>
                 </div>
                 <div className="flex justify-between py-3">
-                  <dt className="text-[#51463F]">نام خریدار</dt>
+                  <dt className="text-[#51463F]">خریدار</dt>
                   <dd className="font-medium text-[#302722]">{fullName}</dd>
                 </div>
                 <div className="flex justify-between py-3">
-                  <dt className="text-[#51463F]">شماره پیگیری فرضی</dt>
+                  <dt className="text-[#51463F]">شماره سفارش</dt>
                   <dd className="tabular-persian font-medium text-[#302722]" dir="ltr">
                     {orderCode}
                   </dd>
@@ -347,10 +513,6 @@ export function CheckoutModal({
                   </dd>
                 </div>
               </dl>
-
-              <p className="text-center text-[12px] leading-relaxed text-[#51463F]">
-                برای تست صفحه موفقیت یا لغو سفارش، یکی از گزینه‌های زیر را انتخاب کنید.
-              </p>
 
               <div className="flex flex-col gap-2.5 sm:flex-row">
                 <button
@@ -371,30 +533,96 @@ export function CheckoutModal({
             </div>
           )}
 
-          {step === 'success' && (
-            <div className="flex flex-col items-center py-6 text-center">
-              <span className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-[#302722] text-[#F1E8DE]">
-                <CheckCircle2 className="h-7 w-7" strokeWidth={1.5} />
-              </span>
-              <h3 className="text-[19px] font-semibold text-[#302722]">
-                سفارش آزمایشی ثبت شد
-              </h3>
-              <p className="mt-2 max-w-sm text-[13px] leading-relaxed text-[#51463F]">
-                کد پیگیری فرضی شما برای {fullName} با روش «{paymentLabels[paymentMethod]}» ثبت شد.
-              </p>
-              <div className="mt-5 w-full rounded-xl border border-[#DCCABB] bg-[#E9DED2]/55 px-4 py-3 text-[13px]">
-                <span className="text-[#51463F]">کد پیگیری: </span>
-                <span className="tabular-persian font-semibold text-[#302722]" dir="ltr">
-                  {orderCode}
+          {step === 'success' && createdOrder && (
+            <div className="space-y-4 py-2">
+              <div className="flex flex-col items-center text-center">
+                <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-[#302722] text-[#F1E8DE]">
+                  <CheckCircle2 className="h-6 w-6" strokeWidth={1.5} />
                 </span>
+                <h3 className="text-[18px] font-semibold text-[#302722]">
+                  سفارش با موفقیت ثبت شد
+                </h3>
+                <p className="mt-1 text-[12px] text-[#51463F]">
+                  پیامک تایید سفارش و کد پیگیری به شماره{' '}
+                  <span dir="ltr" className="font-medium text-[#302722]">
+                    {createdOrder.phone}
+                  </span>{' '}
+                  ارسال شد (آزمایشی).
+                </p>
               </div>
-              <button
-                type="button"
-                onClick={resetAndClose}
-                className="mt-7 min-h-[48px] w-full rounded-full bg-[#302722] text-[14px] font-medium text-[#F1E8DE] transition-colors hover:bg-[#51463F]"
-              >
-                بازگشت به فروشگاه
-              </button>
+
+              {/* Invoice box */}
+              <div className="rounded-xl border border-[#CDB9A8] bg-[#E9DED2]/45 p-4 text-[12px]">
+                <div className="mb-3 flex items-center justify-between border-b border-[#DCCABB] pb-2">
+                  <span className="font-semibold text-[#302722]">
+                    فاکتور سفارش {createdOrder.id}
+                  </span>
+                  <span className="text-[#51463F]">{createdOrder.createdAt}</span>
+                </div>
+                <div className="space-y-1.5 border-b border-[#DCCABB] pb-2.5 text-[#51463F]">
+                  {createdOrder.items.map((entry, idx) => (
+                    <div key={`${entry.productId}-${idx}`} className="flex justify-between gap-2">
+                      <span className="truncate">
+                        {entry.name} (سایز {entry.size} × {toPersianDigits(entry.quantity)})
+                      </span>
+                      <span className="tabular-persian shrink-0 text-[#302722]">
+                        {formatToman(entry.unitPrice * entry.quantity)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-2.5 space-y-1 text-[#51463F]">
+                  {createdOrder.discountAmount > 0 && (
+                    <div className="flex justify-between">
+                      <span>تخفیف ({createdOrder.discountCode})</span>
+                      <span className="tabular-persian">
+                        -{formatToman(createdOrder.discountAmount)}
+                      </span>
+                    </div>
+                  )}
+                  <div className="flex justify-between">
+                    <span>{createdOrder.shippingLabel}</span>
+                    <span className="tabular-persian">
+                      {createdOrder.shippingZone === 'tipax'
+                        ? 'پس‌کرایه'
+                        : createdOrder.shippingCost === 0
+                          ? 'رایگان'
+                          : formatToman(createdOrder.shippingCost)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between pt-1.5 text-[14px] font-semibold text-[#302722]">
+                    <span>جمع کل</span>
+                    <span className="tabular-persian">{formatToman(createdOrder.total)}</span>
+                  </div>
+                  <div className="flex justify-between pt-1 text-[11px]">
+                    <span>کد رهگیری مرسوله:</span>
+                    <span className="font-medium text-[#302722]" dir="ltr">
+                      {createdOrder.trackingCode}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetAndClose();
+                    onViewOrders();
+                  }}
+                  className="min-h-[46px] flex-1 rounded-full bg-[#302722] text-[13px] font-medium text-[#F1E8DE] hover:bg-[#51463F]"
+                >
+                  پیگیری سفارش
+                </button>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-full border border-[#CDB9A8] px-5 text-[13px] font-medium text-[#302722] hover:bg-[#E9DED2]"
+                >
+                  <Printer className="h-4 w-4" strokeWidth={1.4} />
+                  <span>چاپ فاکتور</span>
+                </button>
+              </div>
             </div>
           )}
 
@@ -429,7 +657,6 @@ export function CheckoutModal({
           )}
         </div>
 
-        {/* Sticky submit button for Step 1 */}
         {step === 'info' && (
           <div className="shrink-0 border-t border-[#DCCABB] bg-[#E9DED2]/55 px-5 py-4 sm:px-6">
             <button

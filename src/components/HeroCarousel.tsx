@@ -1,36 +1,45 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { HERO_SLIDES } from '../data/catalog';
-import type { CategoryId } from '../types';
-import { toPersianDigits } from '../utils/format';
+import type { Product } from '../types';
+import { formatToman, toPersianDigits } from '../utils/format';
 
 interface HeroCarouselProps {
-  onSelectCategory: (category: CategoryId) => void;
+  featuredProducts: Product[];
+  onSelectProduct: (product: Product) => void;
+  onBrowseAll: () => void;
 }
 
-export function HeroCarousel({ onSelectCategory }: HeroCarouselProps) {
+export function HeroCarousel({
+  featuredProducts,
+  onSelectProduct,
+  onBrowseAll,
+}: HeroCarouselProps) {
+  const slides = featuredProducts.slice(0, 3);
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
-  const [imageErrors, setImageErrors] = useState<Record<string, boolean>>({});
   const touchStartX = useRef<number | null>(null);
 
+  const safeIndex = slides.length > 0 ? activeIndex % slides.length : 0;
+
   const goToNext = useCallback(() => {
-    setActiveIndex((prev) => (prev + 1) % HERO_SLIDES.length);
-  }, []);
+    if (slides.length === 0) return;
+    setActiveIndex((prev) => (prev + 1) % slides.length);
+  }, [slides.length]);
 
   const goToPrev = useCallback(() => {
-    setActiveIndex((prev) => (prev - 1 + HERO_SLIDES.length) % HERO_SLIDES.length);
-  }, []);
+    if (slides.length === 0) return;
+    setActiveIndex((prev) => (prev - 1 + slides.length) % slides.length);
+  }, [slides.length]);
 
   useEffect(() => {
-    if (isPaused) return;
+    if (isPaused || slides.length <= 1) return;
     const prefersReduced =
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (prefersReduced) return;
 
-    const timer = window.setInterval(goToNext, 6500);
+    const timer = window.setInterval(goToNext, 6000);
     return () => window.clearInterval(timer);
-  }, [isPaused, goToNext]);
+  }, [isPaused, goToNext, slides.length]);
 
   const handleTouchStart = (e: React.TouchEvent) => {
     touchStartX.current = e.touches[0].clientX;
@@ -51,99 +60,110 @@ export function HeroCarousel({ onSelectCategory }: HeroCarouselProps) {
     setIsPaused(false);
   };
 
-  const activeSlide = HERO_SLIDES[activeIndex];
+  const activeProduct = slides[safeIndex];
+  if (!activeProduct) return null;
 
   return (
     <section
-      aria-label="بنر اصلی کالکشن جدید پرند استایل"
-      className="relative w-full overflow-hidden bg-[#E9DED2] pt-14 lg:pt-16"
+      aria-label="معرفی لباس‌های منتخب"
+      className="bg-[#F1E8DE] pt-14 lg:pt-16"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
-      <div className="relative h-[calc(78svh-56px)] min-h-[420px] max-h-[620px] w-full lg:h-[540px]">
-        {HERO_SLIDES.map((slide, index) => {
-          const isActive = index === activeIndex;
-          const hasError = imageErrors[slide.id];
-          return (
-            <div
-              key={slide.id}
-              aria-hidden={!isActive}
-              className={`absolute inset-0 transition-opacity duration-700 ease-out ${
-                isActive ? 'opacity-100 z-0' : 'opacity-0 -z-10 pointer-events-none'
-              }`}
-            >
-              {hasError ? (
-                <div className="h-full w-full bg-gradient-to-br from-[#F1E8DE] via-[#DCCABB] to-[#CDB9A8]" />
-              ) : (
-                <img
-                  src={slide.image}
-                  alt={slide.headline}
-                  referrerPolicy="no-referrer"
-                  onError={() =>
-                    setImageErrors((prev) => ({ ...prev, [slide.id]: true }))
-                  }
-                  className={`h-full w-full object-cover transition-transform duration-[1200ms] ease-out ${slide.imageClass}`}
-                />
-              )}
-              <div
-                className={`absolute inset-0 ${
-                  index === 1
-                    ? 'bg-gradient-to-t from-[#F1E8DE]/95 via-[#F1E8DE]/68 to-[#F1E8DE]/25'
-                    : 'bg-gradient-to-t from-[#F1E8DE]/95 via-[#F1E8DE]/55 to-[#F1E8DE]/15'
-                }`}
-              />
-            </div>
-          );
-        })}
-
-        {/* Direct heading only — zero slogans */}
-        <div className="relative z-10 mx-auto flex h-full max-w-[1280px] flex-col items-center justify-end px-6 pb-14 text-center lg:items-start lg:justify-center lg:px-10 lg:pb-0 lg:text-right">
-          <div
-            key={activeSlide.id}
-            className="animate-fade-slide-up flex max-w-xl flex-col items-center lg:items-start"
-          >
-            <h1 className="text-balance text-[34px] font-semibold leading-[1.3] text-[#302722] sm:text-[42px] lg:text-[52px]">
-              {activeSlide.headline}
-            </h1>
+      <div className="mx-auto max-w-[1280px] px-4 pt-3 pb-2 sm:px-6 lg:px-10 lg:pt-6 lg:pb-4">
+        {/* Clothing-first hero frame */}
+        <div className="overflow-hidden rounded-2xl border border-[#DCCABB] bg-[#E9DED2]">
+          <div className="grid grid-cols-1 items-stretch lg:grid-cols-12">
+            {/* Garment Image Focus */}
             <button
               type="button"
-              onClick={() => onSelectCategory(activeSlide.targetCategory)}
-              className="mt-7 inline-flex min-h-[48px] items-center justify-center whitespace-nowrap shrink-0 rounded-full bg-[#302722] px-9 py-3 text-[14px] font-medium text-[#F1E8DE] transition-[background-color,transform] duration-200 hover:bg-[#51463F] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#302722] focus-visible:ring-offset-2 focus-visible:ring-offset-[#F1E8DE]"
+              onClick={() => onSelectProduct(activeProduct)}
+              aria-label={`مشاهده ${activeProduct.name}`}
+              className="group relative flex h-[340px] w-full items-center justify-center overflow-hidden bg-[#E9DED2] sm:h-[400px] lg:order-2 lg:col-span-6 lg:h-[480px]"
             >
-              {activeSlide.ctaLabel}
+              <img
+                key={activeProduct.id}
+                src={activeProduct.image}
+                alt={`${activeProduct.name} — ${activeProduct.colorName}`}
+                referrerPolicy="no-referrer"
+                className="animate-fade-in h-full w-full object-contain p-3 transition-transform duration-500 ease-out group-hover:scale-[1.03] sm:p-4"
+              />
             </button>
-          </div>
-        </div>
 
-        <div
-          className="absolute inset-x-0 bottom-5 z-20 flex items-center justify-center gap-2.5 lg:bottom-8"
-          role="tablist"
-          aria-label="اسلایدهای کالکشن"
-        >
-          {HERO_SLIDES.map((slide, index) => {
-            const isActive = index === activeIndex;
-            return (
-              <button
-                key={slide.id}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                aria-label={`اسلاید ${toPersianDigits(index + 1)}: ${slide.ctaLabel}`}
-                onClick={() => setActiveIndex(index)}
-                className="group flex min-h-[32px] min-w-[32px] items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#302722]"
+            {/* Clean garment details + CTA */}
+            <div className="flex flex-col items-center justify-center px-6 py-6 text-center lg:order-1 lg:col-span-6 lg:items-start lg:px-14 lg:py-12 lg:text-right">
+              <div
+                key={`copy-${activeProduct.id}`}
+                className="animate-fade-slide-up flex flex-col items-center lg:items-start"
               >
-                <span
-                  className={`block h-[2px] rounded-full transition-[width,background-color] duration-300 ${
-                    isActive
-                      ? 'w-7 bg-[#302722]'
-                      : 'w-3 bg-[#A99A8B] group-hover:bg-[#51463F]'
-                  }`}
-                />
-              </button>
-            );
-          })}
+                <p className="text-[12px] font-medium text-[#51463F]">
+                  {activeProduct.categoryLabel}
+                  <span aria-hidden="true" className="mx-1.5 text-[#A99A8B]">
+                    ·
+                  </span>
+                  {activeProduct.colorName}
+                </p>
+
+                <h1 className="mt-2 text-balance text-[28px] font-semibold leading-[1.3] text-[#302722] sm:text-[34px] lg:text-[42px]">
+                  {activeProduct.name}
+                </h1>
+
+                <p className="tabular-persian mt-2 text-[17px] font-semibold text-[#302722] sm:text-[19px]">
+                  {formatToman(activeProduct.price)}
+                </p>
+
+                <div className="mt-5 flex flex-wrap items-center justify-center gap-3 lg:mt-7 lg:justify-start">
+                  <button
+                    type="button"
+                    onClick={() => onSelectProduct(activeProduct)}
+                    className="inline-flex min-h-[46px] items-center justify-center whitespace-nowrap shrink-0 rounded-full bg-[#302722] px-7 text-[13px] font-medium text-[#F1E8DE] transition-colors hover:bg-[#51463F] active:scale-[0.98]"
+                  >
+                    مشاهده و انتخاب سایز
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onBrowseAll}
+                    className="inline-flex min-h-[46px] items-center justify-center whitespace-nowrap shrink-0 px-3 text-[13px] font-medium text-[#302722] underline underline-offset-4 transition-colors hover:text-[#51463F]"
+                  >
+                    همه لباس‌ها
+                  </button>
+                </div>
+              </div>
+
+              {/* Three slide indicators + quick thumbnail preview */}
+              {slides.length > 1 && (
+                <div className="mt-6 flex items-center gap-2 lg:mt-9" role="tablist" aria-label="مدل‌های منتخب">
+                  {slides.map((item, idx) => {
+                    const active = idx === safeIndex;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        aria-label={`نمایش مدل ${toPersianDigits(idx + 1)}: ${item.name}`}
+                        onClick={() => setActiveIndex(idx)}
+                        className={`h-12 w-10 overflow-hidden rounded-lg border transition-[border-color,opacity,transform] duration-200 ${
+                          active
+                            ? 'border-[#302722] opacity-100'
+                            : 'border-[#CDB9A8] opacity-60 hover:opacity-100'
+                        }`}
+                      >
+                        <img
+                          src={item.image}
+                          alt=""
+                          referrerPolicy="no-referrer"
+                          className="h-full w-full object-cover"
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       </div>
     </section>

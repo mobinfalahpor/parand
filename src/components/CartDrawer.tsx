@@ -1,18 +1,19 @@
-import { Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
-import {
-  FREE_SHIPPING_THRESHOLD,
-  PRODUCTS,
-  SHIPPING_COST,
-} from '../data/catalog';
-import type { CartItem, ProductSize } from '../types';
+import { useState } from 'react';
+import { Minus, Plus, ShoppingBag, Tag, Trash2, X } from 'lucide-react';
+import { FREE_SHIPPING_THRESHOLD, SHIPPING_COST } from '../data/catalog';
+import type { CartItem, DiscountCode, Product, ProductSize } from '../types';
 import { formatToman, toPersianDigits } from '../utils/format';
 
 interface CartDrawerProps {
   isOpen: boolean;
   items: CartItem[];
+  products: Product[];
+  discountCodes: DiscountCode[];
+  appliedCode: DiscountCode | null;
+  onApplyCode: (code: DiscountCode | null) => void;
   onClose: () => void;
-  onUpdateQty: (productId: string, size: ProductSize, delta: number) => void;
-  onRemoveItem: (productId: string, size: ProductSize) => void;
+  onUpdateQty: (productId: string, size: ProductSize, colorName: string, delta: number) => void;
+  onRemoveItem: (productId: string, size: ProductSize, colorName: string) => void;
   onClearCart: () => void;
   onBrowseProducts: () => void;
   onProceedToCheckout: () => void;
@@ -21,6 +22,10 @@ interface CartDrawerProps {
 export function CartDrawer({
   isOpen,
   items,
+  products,
+  discountCodes,
+  appliedCode,
+  onApplyCode,
   onClose,
   onUpdateQty,
   onRemoveItem,
@@ -28,11 +33,14 @@ export function CartDrawer({
   onBrowseProducts,
   onProceedToCheckout,
 }: CartDrawerProps) {
+  const [codeInput, setCodeInput] = useState('');
+  const [codeError, setCodeError] = useState<string | null>(null);
+
   if (!isOpen) return null;
 
   const detailedItems = items
     .map((item) => {
-      const product = PRODUCTS.find((p) => p.id === item.productId);
+      const product = products.find((p) => p.id === item.productId);
       if (!product) return null;
       return { ...item, product };
     })
@@ -42,16 +50,35 @@ export function CartDrawer({
     (sum, entry) => sum + entry.product.price * entry.quantity,
     0
   );
-  const qualifiesForFreeShipping = subtotal >= FREE_SHIPPING_THRESHOLD;
+  const discountAmount = appliedCode
+    ? appliedCode.type === 'percent'
+      ? Math.round((subtotal * appliedCode.value) / 100)
+      : Math.min(subtotal, appliedCode.value)
+    : 0;
+  const afterDiscount = Math.max(0, subtotal - discountAmount);
+  const qualifiesForFreeShipping = afterDiscount >= FREE_SHIPPING_THRESHOLD;
   const shippingCost =
-    subtotal === 0 || qualifiesForFreeShipping ? 0 : SHIPPING_COST;
-  const total = subtotal + shippingCost;
+    afterDiscount === 0 || qualifiesForFreeShipping ? 0 : SHIPPING_COST;
+  const total = afterDiscount + shippingCost;
   const installment = Math.round(total / 4);
-  const remainingForFree = Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal);
+  const remainingForFree = Math.max(0, FREE_SHIPPING_THRESHOLD - afterDiscount);
   const progressPercent = Math.min(
     100,
-    Math.round((subtotal / FREE_SHIPPING_THRESHOLD) * 100)
+    Math.round((afterDiscount / FREE_SHIPPING_THRESHOLD) * 100)
   );
+
+  const handleApplyCode = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = codeInput.trim().toUpperCase();
+    const found = discountCodes.find((d) => d.active && d.code.toUpperCase() === cleaned);
+    if (!found) {
+      setCodeError('کد تخفیف نامعتبر یا غیرفعال است.');
+      return;
+    }
+    setCodeError(null);
+    setCodeInput('');
+    onApplyCode(found);
+  };
 
   return (
     <div
@@ -67,7 +94,7 @@ export function CartDrawer({
         className="animate-fade-in fixed inset-0 bg-[#302722]/45 backdrop-blur-[2px]"
       />
 
-      <aside className="animate-drawer-left relative z-10 flex h-full w-[90%] max-w-[400px] flex-col bg-[#F1E8DE] text-[#302722]">
+      <aside className="animate-drawer-left relative z-10 flex h-full w-[92%] max-w-[410px] flex-col bg-[#F1E8DE] text-[#302722]">
         <div className="flex h-14 items-center justify-between border-b border-[#DCCABB] px-5">
           <div className="flex items-center gap-2">
             <h2 className="text-[16px] font-semibold">سبد خرید</h2>
@@ -127,89 +154,141 @@ export function CartDrawer({
             </div>
           ) : (
             <div className="flex flex-col divide-y divide-[#DCCABB]">
-              {detailedItems.map(({ product, size, quantity }) => (
-                <div
-                  key={`${product.id}-${size}`}
-                  className="flex gap-3.5 py-4 first:pt-0"
-                >
-                  <div className="h-24 w-20 shrink-0 overflow-hidden rounded-lg bg-[#E9DED2]">
-                    <img
-                      src={product.image}
-                      alt={product.name}
-                      referrerPolicy="no-referrer"
-                      className={`h-full w-full object-cover ${
-                        product.imageFocusClass ?? 'object-center'
-                      }`}
-                    />
-                  </div>
-                  <div className="flex min-w-0 flex-1 flex-col justify-between">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <h3 className="truncate text-[14px] font-medium text-[#302722]">
-                          {product.name}
-                        </h3>
-                        <p className="mt-0.5 text-[12px] text-[#51463F]">
-                          سایز {size} · {product.colorName}
+              {detailedItems.map(({ product, size, colorName, quantity }) => {
+                const maxStock = product.stock[size] ?? 0;
+                return (
+                  <div
+                    key={`${product.id}-${size}-${colorName}`}
+                    className="flex gap-3.5 py-4 first:pt-0"
+                  >
+                    <div className="h-24 w-20 shrink-0 overflow-hidden rounded-lg bg-[#E9DED2]">
+                      <img
+                        src={product.image}
+                        alt={product.name}
+                        referrerPolicy="no-referrer"
+                        className={`h-full w-full object-cover ${
+                          product.imageFocusClass ?? 'object-center'
+                        }`}
+                      />
+                    </div>
+                    <div className="flex min-w-0 flex-1 flex-col justify-between">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <h3 className="truncate text-[14px] font-medium text-[#302722]">
+                            {product.name}
+                          </h3>
+                          <p className="mt-0.5 text-[12px] text-[#51463F]">
+                            سایز {size} · {colorName}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => onRemoveItem(product.id, size, colorName)}
+                          aria-label={`حذف ${product.name}`}
+                          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#A99A8B] transition-colors hover:bg-[#E9DED2] hover:text-[#302722]"
+                        >
+                          <Trash2 className="h-4 w-4" strokeWidth={1.35} />
+                        </button>
+                      </div>
+
+                      <div className="mt-3 flex items-center justify-between gap-2">
+                        <div className="inline-flex items-center rounded-full border border-[#CDB9A8]">
+                          <button
+                            type="button"
+                            disabled={quantity >= maxStock}
+                            onClick={() => onUpdateQty(product.id, size, colorName, 1)}
+                            aria-label="افزایش تعداد"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-r-full text-[#302722] transition-colors hover:bg-[#E9DED2] disabled:opacity-40"
+                          >
+                            <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
+                          </button>
+                          <span className="tabular-persian min-w-[26px] text-center text-[13px] font-medium">
+                            {toPersianDigits(quantity)}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => onUpdateQty(product.id, size, colorName, -1)}
+                            aria-label="کاهش تعداد"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-l-full text-[#302722] transition-colors hover:bg-[#E9DED2]"
+                          >
+                            <Minus className="h-3.5 w-3.5" strokeWidth={1.5} />
+                          </button>
+                        </div>
+
+                        <p className="tabular-persian text-[13px] font-semibold text-[#302722]">
+                          {formatToman(product.price * quantity)}
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => onRemoveItem(product.id, size)}
-                        aria-label={`حذف ${product.name}`}
-                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#A99A8B] transition-colors hover:bg-[#E9DED2] hover:text-[#302722]"
-                      >
-                        <Trash2 className="h-4 w-4" strokeWidth={1.35} />
-                      </button>
-                    </div>
-
-                    <div className="mt-3 flex items-center justify-between gap-2">
-                      <div className="inline-flex items-center rounded-full border border-[#CDB9A8]">
-                        <button
-                          type="button"
-                          onClick={() => onUpdateQty(product.id, size, 1)}
-                          aria-label="افزایش تعداد"
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-r-full text-[#302722] transition-colors hover:bg-[#E9DED2]"
-                        >
-                          <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
-                        </button>
-                        <span className="tabular-persian min-w-[26px] text-center text-[13px] font-medium">
-                          {toPersianDigits(quantity)}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => onUpdateQty(product.id, size, -1)}
-                          aria-label="کاهش تعداد"
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-l-full text-[#302722] transition-colors hover:bg-[#E9DED2]"
-                        >
-                          <Minus className="h-3.5 w-3.5" strokeWidth={1.5} />
-                        </button>
-                      </div>
-
-                      <p className="tabular-persian text-[13px] font-semibold text-[#302722]">
-                        {formatToman(product.price * quantity)}
-                      </p>
                     </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
 
         {detailedItems.length > 0 && (
-          <div className="border-t border-[#DCCABB] bg-[#E9DED2]/55 px-5 py-5">
-            <div className="space-y-2 text-[13px]">
+          <div className="border-t border-[#DCCABB] bg-[#E9DED2]/55 px-5 py-4">
+            {/* Discount Code */}
+            <div className="mb-3.5">
+              {appliedCode ? (
+                <div className="flex items-center justify-between rounded-xl border border-[#CDB9A8] bg-[#F1E8DE] px-3.5 py-2 text-[12px]">
+                  <span className="inline-flex items-center gap-1.5 font-medium text-[#302722]">
+                    <Tag className="h-3.5 w-3.5" strokeWidth={1.4} />
+                    <span>کد {appliedCode.code} ({appliedCode.label})</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onApplyCode(null)}
+                    className="text-[#51463F] underline underline-offset-4 hover:text-[#302722]"
+                  >
+                    حذف
+                  </button>
+                </div>
+              ) : (
+                <form onSubmit={handleApplyCode} className="flex gap-2">
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={codeInput}
+                    onChange={(e) => {
+                      setCodeInput(e.target.value);
+                      if (codeError) setCodeError(null);
+                    }}
+                    placeholder="کد تخفیف (مثلاً PARAND10)"
+                    className="min-h-[40px] flex-1 rounded-full border border-[#CDB9A8] bg-[#F1E8DE] px-4 text-left text-[12px] text-[#302722] placeholder:text-right placeholder:text-[#A99A8B] focus:border-[#302722] focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    className="min-h-[40px] whitespace-nowrap shrink-0 rounded-full border border-[#302722] px-4 text-[12px] font-medium text-[#302722] transition-colors hover:bg-[#302722] hover:text-[#F1E8DE]"
+                  >
+                    اعمال
+                  </button>
+                </form>
+              )}
+              {codeError && (
+                <p className="mt-1.5 text-[11px] text-[#51463F]">{codeError}</p>
+              )}
+            </div>
+
+            <div className="space-y-1.5 text-[13px]">
               <div className="flex items-center justify-between text-[#51463F]">
                 <span>جمع کالاها</span>
                 <span className="tabular-persian">{formatToman(subtotal)}</span>
               </div>
+              {discountAmount > 0 && (
+                <div className="flex items-center justify-between text-[#302722]">
+                  <span>تخفیف</span>
+                  <span className="tabular-persian">-{formatToman(discountAmount)}</span>
+                </div>
+              )}
               <div className="flex items-center justify-between text-[#51463F]">
-                <span>هزینه ارسال</span>
+                <span>هزینه ارسال (تخمین تهران)</span>
                 <span className="tabular-persian">
                   {shippingCost === 0 ? 'رایگان' : formatToman(shippingCost)}
                 </span>
               </div>
-              <div className="flex items-center justify-between border-t border-[#DCCABB] pt-2.5 text-[15px] font-semibold text-[#302722]">
+              <div className="flex items-center justify-between border-t border-[#DCCABB] pt-2 text-[15px] font-semibold text-[#302722]">
                 <span>مبلغ قابل پرداخت</span>
                 <span className="tabular-persian">{formatToman(total)}</span>
               </div>
@@ -224,7 +303,7 @@ export function CartDrawer({
                 onClose();
                 onProceedToCheckout();
               }}
-              className="mt-4 min-h-[48px] w-full rounded-full bg-[#302722] text-[14px] font-medium text-[#F1E8DE] transition-colors hover:bg-[#51463F] active:scale-[0.99]"
+              className="mt-3.5 min-h-[48px] w-full rounded-full bg-[#302722] text-[14px] font-medium text-[#F1E8DE] transition-colors hover:bg-[#51463F] active:scale-[0.99]"
             >
               ادامه و پرداخت
             </button>
@@ -232,7 +311,7 @@ export function CartDrawer({
             <button
               type="button"
               onClick={onClearCart}
-              className="mt-2.5 w-full py-1.5 text-[12px] text-[#51463F] underline-offset-4 hover:text-[#302722] hover:underline"
+              className="mt-2 w-full py-1 text-[12px] text-[#51463F] underline-offset-4 hover:text-[#302722] hover:underline"
             >
               خالی کردن سبد خرید
             </button>

@@ -1,25 +1,33 @@
-import { Heart, X } from 'lucide-react';
+import { Heart, MessageCircle, Settings, User, X } from 'lucide-react';
 import { CATEGORIES } from '../data/catalog';
-import type { CategoryId, InfoModalType } from '../types';
+import type { CategoryId, InfoModalType, UserAccount } from '../types';
 import { toPersianDigits } from '../utils/format';
 
 interface MenuDrawerProps {
   isOpen: boolean;
   wishlistCount: number;
+  account: UserAccount | null;
   onClose: () => void;
   onNavigateSection: (sectionId: string) => void;
   onSelectCategory: (category: CategoryId) => void;
   onOpenWishlist: () => void;
+  onOpenAccount: () => void;
+  onOpenSupport: () => void;
+  onOpenAdmin: () => void;
   onOpenInfo: (type: Exclude<InfoModalType, null>) => void;
 }
 
 export function MenuDrawer({
   isOpen,
   wishlistCount,
+  account,
   onClose,
   onNavigateSection,
   onSelectCategory,
   onOpenWishlist,
+  onOpenAccount,
+  onOpenSupport,
+  onOpenAdmin,
   onOpenInfo,
 }: MenuDrawerProps) {
   if (!isOpen) return null;
@@ -61,8 +69,8 @@ export function MenuDrawer({
           </button>
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-6 py-7">
-          <div className="flex flex-col gap-1 border-b border-[#DCCABB] pb-6">
+        <nav className="flex-1 overflow-y-auto px-6 py-6">
+          <div className="flex flex-col gap-1 border-b border-[#DCCABB] pb-5">
             <button
               type="button"
               onClick={() => {
@@ -70,9 +78,9 @@ export function MenuDrawer({
                 onNavigateSection('collection');
                 onClose();
               }}
-              className="flex min-h-[46px] items-center justify-between text-right text-[16px] font-medium text-[#302722] transition-colors hover:text-[#51463F]"
+              className="flex min-h-[44px] items-center justify-between text-right text-[15px] font-medium text-[#302722] hover:text-[#51463F]"
             >
-              <span>کالکشن جدید</span>
+              <span>همه لباس‌ها</span>
             </button>
             <button
               type="button"
@@ -80,7 +88,7 @@ export function MenuDrawer({
                 onOpenWishlist();
                 onClose();
               }}
-              className="flex min-h-[46px] items-center justify-between text-right text-[16px] font-medium text-[#302722] transition-colors hover:text-[#51463F]"
+              className="flex min-h-[44px] items-center justify-between text-right text-[15px] font-medium text-[#302722] hover:text-[#51463F]"
             >
               <span className="inline-flex items-center gap-2.5">
                 <Heart className="h-[18px] w-[18px]" strokeWidth={1.35} />
@@ -90,13 +98,41 @@ export function MenuDrawer({
                 {toPersianDigits(wishlistCount)}
               </span>
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                onOpenAccount();
+                onClose();
+              }}
+              className="flex min-h-[44px] items-center justify-between text-right text-[15px] font-medium text-[#302722] hover:text-[#51463F]"
+            >
+              <span className="inline-flex items-center gap-2.5">
+                <User className="h-[18px] w-[18px]" strokeWidth={1.35} />
+                <span>
+                  {account?.isLoggedIn ? account.fullName : 'حساب کاربری / پیگیری سفارش'}
+                </span>
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onOpenSupport();
+                onClose();
+              }}
+              className="flex min-h-[44px] items-center justify-between text-right text-[15px] font-medium text-[#302722] hover:text-[#51463F]"
+            >
+              <span className="inline-flex items-center gap-2.5">
+                <MessageCircle className="h-[18px] w-[18px]" strokeWidth={1.35} />
+                <span>پشتیبانی</span>
+              </span>
+            </button>
           </div>
 
-          <div className="border-b border-[#DCCABB] py-6">
-            <p className="mb-3 text-[12px] font-medium text-[#A99A8B]">
+          <div className="border-b border-[#DCCABB] py-5">
+            <p className="mb-2.5 text-[12px] font-medium text-[#A99A8B]">
               دسته‌بندی‌ها
             </p>
-            <div className="flex flex-col gap-1">
+            <div className="flex flex-col gap-0.5">
               {CATEGORIES.map((cat) => (
                 <button
                   key={cat.id}
@@ -105,16 +141,16 @@ export function MenuDrawer({
                     onSelectCategory(cat.id);
                     onClose();
                   }}
-                  className="flex min-h-[44px] items-center justify-between text-right text-[15px] text-[#302722] transition-colors hover:text-[#51463F]"
+                  className="flex min-h-[42px] items-center text-right text-[15px] text-[#302722] hover:text-[#51463F]"
                 >
-                  <span>{cat.title}</span>
+                  {cat.title}
                 </button>
               ))}
             </div>
           </div>
 
-          <div className="pt-6">
-            <p className="mb-3 text-[12px] font-medium text-[#A99A8B]">
+          <div className="border-b border-[#DCCABB] py-5">
+            <p className="mb-2.5 text-[12px] font-medium text-[#A99A8B]">
               اطلاعات بیشتر
             </p>
             <div className="flex flex-col gap-0.5">
@@ -126,12 +162,26 @@ export function MenuDrawer({
                     onOpenInfo(link.type);
                     onClose();
                   }}
-                  className="flex min-h-[42px] items-center text-right text-[14px] text-[#51463F] transition-colors hover:text-[#302722]"
+                  className="flex min-h-[40px] items-center text-right text-[14px] text-[#51463F] hover:text-[#302722]"
                 >
                   {link.label}
                 </button>
               ))}
             </div>
+          </div>
+
+          <div className="pt-4">
+            <button
+              type="button"
+              onClick={() => {
+                onOpenAdmin();
+                onClose();
+              }}
+              className="flex min-h-[42px] w-full items-center gap-2 text-right text-[13px] text-[#51463F] hover:text-[#302722]"
+            >
+              <Settings className="h-4 w-4" strokeWidth={1.35} />
+              <span>پنل مدیریت (آزمایشی)</span>
+            </button>
           </div>
         </nav>
       </aside>
