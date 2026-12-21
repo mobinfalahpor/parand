@@ -132,8 +132,8 @@ export function ProductQuickView({
         className="animate-fade-in fixed inset-0 bg-[#302722]/50 backdrop-blur-[2px]"
       />
 
-      <div className="animate-sheet-up relative z-10 flex max-h-[92svh] w-full max-w-[840px] flex-col overflow-hidden rounded-t-3xl bg-[#F1E8DE] text-[#302722] sm:flex-row sm:rounded-2xl">
-        <div className="flex justify-center pt-2.5 pb-1 sm:hidden">
+      <div className="animate-sheet-up relative z-10 flex max-h-[92svh] w-full max-w-[880px] flex-col overflow-hidden rounded-t-3xl bg-[#F1E8DE] text-[#302722] sm:rounded-2xl">
+        <div className="flex shrink-0 justify-center pt-2.5 pb-1 sm:hidden">
           <span className="h-1 w-10 rounded-full bg-[#CDB9A8]" aria-hidden="true" />
         </div>
 
@@ -157,22 +157,25 @@ export function ProductQuickView({
           </button>
         </div>
 
-        {/* Multi-angle same-garment gallery */}
-        <div className="flex w-full shrink-0 flex-col bg-[#E9DED2] sm:w-[46%]">
-          <div
-            className="relative h-[280px] w-full overflow-hidden sm:h-[460px] sm:flex-1"
-            onTouchStart={handleTouchStart}
-            onTouchEnd={handleTouchEnd}
-          >
-            <img
-              key={`${product.id}-${safeIdx}-${activeSlide.src}`}
-              src={activeSlide.src}
-              alt={`${product.name} — ${activeSlide.label}`}
-              referrerPolicy="no-referrer"
-              className={`animate-fade-in h-full w-full object-cover transition-transform duration-300 ${
-                activeSlide.focusClass ?? 'object-center'
-              }`}
-            />
+        <div className="flex flex-1 flex-col overflow-y-auto overscroll-contain sm:flex-row sm:overflow-hidden">
+          {/* Multi-angle same-garment gallery */}
+          <div className="flex w-full shrink-0 flex-col bg-[#E9DED2] sm:w-[48%]">
+            <div
+              className="relative aspect-[3/4] max-h-[60svh] w-full overflow-hidden bg-[#E9DED2] sm:aspect-auto sm:h-full sm:max-h-none sm:min-h-[480px] sm:flex-1"
+              onTouchStart={handleTouchStart}
+              onTouchEnd={handleTouchEnd}
+            >
+              <img
+                key={`${product.id}-${safeIdx}-${activeSlide.src}`}
+                src={activeSlide.src}
+                alt={`${product.name} — ${activeSlide.label}`}
+                referrerPolicy="no-referrer"
+                className={`animate-fade-in h-full w-full transition-transform duration-300 ${
+                  activeSlide.focusClass?.includes('scale-')
+                    ? `object-cover ${activeSlide.focusClass}`
+                    : 'object-contain object-center'
+                }`}
+              />
 
             {images.length > 1 && (
               <>
@@ -250,8 +253,8 @@ export function ProductQuickView({
           )}
         </div>
 
-        {/* Product Details */}
-        <div className="flex flex-1 flex-col justify-between overflow-y-auto px-6 py-5 sm:p-7">
+          {/* Product Details */}
+          <div className="flex flex-1 flex-col justify-between px-6 py-5 sm:overflow-y-auto sm:p-7">
           <div>
             <p className="text-[12px] text-[#51463F]">
               {product.categoryLabel}
@@ -456,6 +459,7 @@ export function ProductQuickView({
               </button>
             </div>
           )}
+        </div>
         </div>
       </div>
     </div>
