@@ -11,7 +11,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { useDialogFocus } from '../hooks/useDialogFocus';
+import { isTopDialogElement, useDialogFocus } from '../hooks/useDialogFocus';
 import type { Product, ProductGalleryItem, ProductSize, StoreSettings } from '../types';
 import { formatToman, toLatinDigits, toPersianDigits } from '../utils/format';
 import { getResponsiveWebp } from '../utils/responsiveImages';
@@ -89,6 +89,7 @@ export function ProductQuickView({
   useEffect(() => {
     if (!product || galleryCount <= 1) return;
     const handleKey = (e: KeyboardEvent) => {
+      if (!isTopDialogElement(dialogRef.current)) return;
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (e.key === 'ArrowRight') {
@@ -99,7 +100,7 @@ export function ProductQuickView({
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [product, galleryCount]);
+  }, [product, galleryCount, dialogRef]);
 
   if (!product) return null;
 
@@ -372,6 +373,7 @@ export function ProductQuickView({
                         if (item.colorName) setSelectedColor(item.colorName);
                       }}
                       aria-label={`نمایش ${item.label}`}
+                      aria-current={active ? 'true' : undefined}
                       className="flex w-14 shrink-0 flex-col items-center gap-1"
                     >
                       <span
@@ -381,12 +383,33 @@ export function ProductQuickView({
                             : 'border-[#CDB9A8] opacity-70 hover:opacity-100'
                         }`}
                       >
-                        <img
-                          src={item.src}
-                          alt=""
-                          referrerPolicy="no-referrer"
-                          className={`h-full w-full object-cover ${item.focusClass ?? 'object-center'}`}
-                        />
+                        {(() => {
+                          const webp = getResponsiveWebp(item.src);
+                          const imgEl = (
+                            <img
+                              src={item.src}
+                              alt=""
+                              width={webp?.width ?? 896}
+                              height={webp?.height ?? 1200}
+                              loading="lazy"
+                              decoding="async"
+                              referrerPolicy="no-referrer"
+                              className={`h-full w-full object-cover ${item.focusClass ?? 'object-center'}`}
+                            />
+                          );
+                          return webp ? (
+                            <picture className="block h-full w-full">
+                              <source
+                                type="image/webp"
+                                srcSet={webp.webpSrcSet}
+                                sizes="48px"
+                              />
+                              {imgEl}
+                            </picture>
+                          ) : (
+                            imgEl
+                          );
+                        })()}
                       </span>
                       <span
                         className={`line-clamp-1 w-full text-center text-[10px] leading-tight ${

@@ -29,6 +29,10 @@ function isTopDialog(el: HTMLElement): boolean {
   return dialogStack.length > 0 && dialogStack[dialogStack.length - 1].el === el;
 }
 
+export function isTopDialogElement(el: HTMLElement | null): boolean {
+  return Boolean(el) && isTopDialog(el as HTMLElement);
+}
+
 /**
  * Traps Tab/Shift+Tab focus inside the topmost open dialog and restores focus
  * to the previously focused trigger element when closed. Safe for nested modals.
@@ -49,7 +53,7 @@ export function useDialogFocus<T extends HTMLElement = HTMLDivElement>(isOpen: b
 
     // Move focus inside the newly opened dialog unless a child already holds it
     const focusTimer = window.setTimeout(() => {
-      if (!isTopDialog(el)) return;
+      if (!el.isConnected || !isTopDialog(el)) return;
       if (el.contains(document.activeElement)) return;
       const autoFocusTarget = el.querySelector<HTMLElement>('[data-autofocus]');
       if (autoFocusTarget) {
@@ -65,7 +69,7 @@ export function useDialogFocus<T extends HTMLElement = HTMLDivElement>(isOpen: b
     }, 0);
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Tab' || !isTopDialog(el)) return;
+      if (e.key !== 'Tab' || !el.isConnected || !isTopDialog(el)) return;
 
       const focusables = getFocusableElements(el);
       if (focusables.length === 0) {
@@ -101,22 +105,30 @@ export function useDialogFocus<T extends HTMLElement = HTMLDivElement>(isOpen: b
       }
 
       const restoreTarget = entry.previousFocus;
-      if (restoreTarget && restoreTarget.isConnected) {
-        window.setTimeout(() => {
-          // Only restore if nothing else already took focus inside a newer dialog
-          if (dialogStack.length > 0) {
-            const top = dialogStack[dialogStack.length - 1].el;
-            if (top.contains(restoreTarget)) {
-              restoreTarget.focus({ preventScroll: true });
-            } else if (!top.contains(document.activeElement)) {
-              const fallback = getFocusableElements(top)[0] ?? top;
-              fallback.focus({ preventScroll: true });
-            }
-          } else {
+      window.setTimeout(() => {
+        if (dialogStack.length > 0) {
+          const top = dialogStack[dialogStack.length - 1].el;
+          if (!top.isConnected) return;
+          if (
+            restoreTarget &&
+            restoreTarget.isConnected &&
+            !restoreTarget.closest('[inert]') &&
+            top.contains(restoreTarget)
+          ) {
             restoreTarget.focus({ preventScroll: true });
+          } else if (!top.contains(document.activeElement)) {
+            const autoFocusTarget = top.querySelector<HTMLElement>('[data-autofocus]');
+            const fallback = autoFocusTarget ?? getFocusableElements(top)[0] ?? top;
+            fallback.focus({ preventScroll: true });
           }
-        }, 0);
-      }
+        } else if (
+          restoreTarget &&
+          restoreTarget.isConnected &&
+          !restoreTarget.closest('[inert]')
+        ) {
+          restoreTarget.focus({ preventScroll: true });
+        }
+      }, 0);
     };
   }, [isOpen]);
 

@@ -274,8 +274,9 @@ export function CheckoutModal({
       <button
         type="button"
         aria-label="بستن"
+        disabled={submitting}
         onClick={resetAndClose}
-        className="animate-fade-in fixed inset-0 bg-[#302722]/55 backdrop-blur-[2px]"
+        className="animate-fade-in fixed inset-0 bg-[#302722]/55 backdrop-blur-[2px] disabled:cursor-not-allowed"
       />
 
       <div
