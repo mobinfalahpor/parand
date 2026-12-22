@@ -1,5 +1,6 @@
 import { X } from 'lucide-react';
 import { SIZE_GUIDE_ROWS } from '../data/catalog';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 import { sanitizeExternalUrl } from '../lib/safeUrl';
 import type { InfoModalType, StoreSettings } from '../types';
 
@@ -10,6 +11,8 @@ interface InfoModalProps {
 }
 
 export function InfoModal({ type, settings, onClose }: InfoModalProps) {
+  const dialogRef = useDialogFocus<HTMLDivElement>(Boolean(type));
+
   if (!type) return null;
 
   const titles: Record<Exclude<InfoModalType, null>, string> = {
@@ -24,8 +27,12 @@ export function InfoModal({ type, settings, onClose }: InfoModalProps) {
   };
 
   const phoneHref = sanitizeExternalUrl(settings.phoneHref);
+  const emailHref = settings.email ? sanitizeExternalUrl(`mailto:${settings.email.trim()}`) : null;
+  const whatsappUrl = sanitizeExternalUrl(settings.whatsappUrl);
   const instagramUrl = sanitizeExternalUrl(settings.instagramUrl);
   const telegramUrl = sanitizeExternalUrl(settings.telegramUrl);
+  const eitaaUrl = sanitizeExternalUrl(settings.eitaaUrl);
+  const baleUrl = sanitizeExternalUrl(settings.baleUrl);
 
   return (
     <div
@@ -41,7 +48,11 @@ export function InfoModal({ type, settings, onClose }: InfoModalProps) {
         className="animate-fade-in fixed inset-0 bg-[#302722]/50 backdrop-blur-[2px]"
       />
 
-      <div className="animate-sheet-up relative z-10 max-h-[85svh] w-full max-w-[540px] overflow-y-auto rounded-t-3xl bg-[#F1E8DE] p-6 text-[#302722] sm:rounded-2xl sm:p-8">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="animate-sheet-up relative z-10 max-h-[85svh] w-full max-w-[540px] overflow-y-auto rounded-t-3xl bg-[#F1E8DE] p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-[#302722] outline-none sm:rounded-2xl sm:p-8"
+      >
         <div className="mb-5 flex items-center justify-between border-b border-[#DCCABB] pb-4">
           <h2 className="text-[18px] font-semibold">{titles[type]}</h2>
           <button
@@ -138,7 +149,7 @@ export function InfoModal({ type, settings, onClose }: InfoModalProps) {
             <div className="space-y-2 rounded-xl border border-[#DCCABB] bg-[#E9DED2]/50 p-4 text-[13px]">
               {settings.phoneDisplay && (
                 <p>
-                  <span className="text-[#A99A8B]">تلفن: </span>
+                  <span className="text-[#51463F]">تلفن: </span>
                   {phoneHref ? (
                     <a href={phoneHref} dir="ltr" className="font-medium text-[#302722] underline underline-offset-4">
                       {settings.phoneDisplay}
@@ -152,15 +163,35 @@ export function InfoModal({ type, settings, onClose }: InfoModalProps) {
               )}
               {settings.email && (
                 <p>
-                  <span className="text-[#A99A8B]">ایمیل: </span>
-                  <a href={`mailto:${settings.email}`} dir="ltr" className="font-medium text-[#302722] underline underline-offset-4">
-                    {settings.email}
-                  </a>
+                  <span className="text-[#51463F]">ایمیل: </span>
+                  {emailHref ? (
+                    <a href={emailHref} dir="ltr" className="font-medium text-[#302722] underline underline-offset-4">
+                      {settings.email}
+                    </a>
+                  ) : (
+                    <span dir="ltr" className="font-medium text-[#302722]">
+                      {settings.email}
+                    </span>
+                  )}
+                </p>
+              )}
+              {settings.whatsapp && (
+                <p>
+                  <span className="text-[#51463F]">واتساپ: </span>
+                  {whatsappUrl ? (
+                    <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" dir="ltr" className="font-medium text-[#302722] underline underline-offset-4">
+                      {settings.whatsapp}
+                    </a>
+                  ) : (
+                    <span dir="ltr" className="font-medium text-[#302722]">
+                      {settings.whatsapp}
+                    </span>
+                  )}
                 </p>
               )}
               {settings.instagram && (
                 <p>
-                  <span className="text-[#A99A8B]">اینستاگرام: </span>
+                  <span className="text-[#51463F]">اینستاگرام: </span>
                   {instagramUrl ? (
                     <a href={instagramUrl} target="_blank" rel="noopener noreferrer" dir="ltr" className="font-medium text-[#302722] underline underline-offset-4">
                       {settings.instagram}
@@ -174,7 +205,7 @@ export function InfoModal({ type, settings, onClose }: InfoModalProps) {
               )}
               {settings.telegram && (
                 <p>
-                  <span className="text-[#A99A8B]">تلگرام: </span>
+                  <span className="text-[#51463F]">تلگرام: </span>
                   {telegramUrl ? (
                     <a href={telegramUrl} target="_blank" rel="noopener noreferrer" dir="ltr" className="font-medium text-[#302722] underline underline-offset-4">
                       {settings.telegram}
@@ -186,8 +217,36 @@ export function InfoModal({ type, settings, onClose }: InfoModalProps) {
                   )}
                 </p>
               )}
+              {settings.eitaa && (
+                <p>
+                  <span className="text-[#51463F]">ایتا: </span>
+                  {eitaaUrl ? (
+                    <a href={eitaaUrl} target="_blank" rel="noopener noreferrer" dir="ltr" className="font-medium text-[#302722] underline underline-offset-4">
+                      {settings.eitaa}
+                    </a>
+                  ) : (
+                    <span dir="ltr" className="font-medium text-[#302722]">
+                      {settings.eitaa}
+                    </span>
+                  )}
+                </p>
+              )}
+              {settings.bale && (
+                <p>
+                  <span className="text-[#51463F]">بله: </span>
+                  {baleUrl ? (
+                    <a href={baleUrl} target="_blank" rel="noopener noreferrer" dir="ltr" className="font-medium text-[#302722] underline underline-offset-4">
+                      {settings.bale}
+                    </a>
+                  ) : (
+                    <span dir="ltr" className="font-medium text-[#302722]">
+                      {settings.bale}
+                    </span>
+                  )}
+                </p>
+              )}
               <p>
-                <span className="text-[#A99A8B]">ساعت پاسخگویی: </span>
+                <span className="text-[#51463F]">ساعت پاسخگویی: </span>
                 <span className="text-[#302722]">{settings.supportHours}</span>
               </p>
             </div>

@@ -8,9 +8,13 @@ import {
   Ruler,
   Share2,
   X,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 import type { Product, ProductGalleryItem, ProductSize, StoreSettings } from '../types';
-import { formatToman, toPersianDigits } from '../utils/format';
+import { formatToman, toLatinDigits, toPersianDigits } from '../utils/format';
+import { getResponsiveWebp } from '../utils/responsiveImages';
 
 interface ProductQuickViewProps {
   product: Product | null;
@@ -49,9 +53,13 @@ export function ProductQuickView({
   const [selectedColor, setSelectedColor] = useState('');
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [restockContact, setRestockContact] = useState('');
+  const [restockError, setRestockError] = useState<string | null>(null);
   const [restockDone, setRestockDone] = useState(false);
+  const [isZoomed, setIsZoomed] = useState(false);
+  const [zoomOrigin, setZoomOrigin] = useState({ x: 50, y: 50 });
   const touchStartX = useRef<number | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const dialogRef = useDialogFocus<HTMLDivElement>(Boolean(product));
 
   useEffect(() => {
     if (!product) return;
@@ -60,12 +68,38 @@ export function ProductQuickView({
     setSelectedSize(firstAvailableSize);
     setSelectedColor(product.colors?.[0]?.name ?? product.colorName);
     setActiveImageIdx(0);
+    setIsZoomed(false);
+    setZoomOrigin({ x: 50, y: 50 });
     setRestockContact('');
+    setRestockError(null);
     setRestockDone(false);
     if (scrollContainerRef.current) {
       scrollContainerRef.current.scrollTop = 0;
     }
   }, [product]);
+
+  useEffect(() => {
+    setIsZoomed(false);
+    setZoomOrigin({ x: 50, y: 50 });
+  }, [activeImageIdx]);
+
+  const galleryCount =
+    product?.gallery && product.gallery.length > 0 ? product.gallery.length : 1;
+
+  useEffect(() => {
+    if (!product || galleryCount <= 1) return;
+    const handleKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key === 'ArrowRight') {
+        setActiveImageIdx((prev) => (prev - 1 + galleryCount) % galleryCount);
+      } else if (e.key === 'ArrowLeft') {
+        setActiveImageIdx((prev) => (prev + 1) % galleryCount);
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [product, galleryCount]);
 
   if (!product) return null;
 
@@ -106,33 +140,52 @@ export function ProductQuickView({
   };
 
   const handleTouchStart = (e: React.TouchEvent) => {
+    if (isZoomed) return;
     touchStartX.current = e.touches[0].clientX;
   };
 
   const handleTouchEnd = (e: React.TouchEvent) => {
-    if (touchStartX.current === null || images.length <= 1) return;
+    if (isZoomed || touchStartX.current === null || images.length <= 1) {
+      touchStartX.current = null;
+      return;
+    }
     const delta = e.changedTouches[0].clientX - touchStartX.current;
     if (Math.abs(delta) > 40) {
-      if (delta > 0) goToNext();
-      else goToPrev();
+      // RTL gallery: right arrow = prev, left arrow = next
+      if (delta > 0) goToPrev();
+      else goToNext();
     }
     touchStartX.current = null;
   };
 
+  const updateZoomPoint = (clientX: number, clientY: number, el: HTMLElement) => {
+    const rect = el.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const x = Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100));
+    const y = Math.max(0, Math.min(100, ((clientY - rect.top) / rect.height) * 100));
+    setZoomOrigin({ x, y });
+  };
+
   const handleSelectColor = (colorName: string, colorImage?: string) => {
     setSelectedColor(colorName);
-    if (colorImage) {
-      const matchIdx = images.findIndex((slide) => slide.src === colorImage);
-      if (matchIdx >= 0) {
-        setActiveImageIdx(matchIdx);
-      }
+    const matchIdx = colorImage
+      ? images.findIndex((slide) => slide.src === colorImage || slide.colorName === colorName)
+      : images.findIndex((slide) => slide.colorName === colorName);
+    if (matchIdx >= 0) {
+      setActiveImageIdx(matchIdx);
     }
   };
 
   const handleRestockSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmed = restockContact.trim();
-    if (trimmed.length < 5) return;
+    const trimmed = toLatinDigits(restockContact).trim();
+    const isPhone = /^09\d{9}$/.test(trimmed.replace(/[\s-]/g, ''));
+    const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed);
+    if (!isPhone && !isEmail) {
+      setRestockError('لطفاً شماره موبایل معتبر (09...) یا ایمیل وارد کنید.');
+      return;
+    }
+    setRestockError(null);
     onSubscribeRestock(product, selectedSize, trimmed);
     setRestockDone(true);
   };
@@ -151,13 +204,17 @@ export function ProductQuickView({
         className="animate-fade-in fixed inset-0 bg-[#302722]/50 backdrop-blur-[2px]"
       />
 
-      <div className="animate-sheet-up relative z-10 flex max-h-[92svh] w-full max-w-[900px] flex-col overflow-hidden rounded-t-3xl bg-[#F1E8DE] text-[#302722] sm:rounded-2xl">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="animate-sheet-up relative z-10 flex max-h-[92svh] w-full max-w-[900px] flex-col overflow-hidden rounded-t-3xl bg-[#F1E8DE] text-[#302722] outline-none sm:rounded-2xl"
+      >
         <div className="flex shrink-0 justify-center pt-2.5 pb-1 sm:hidden">
           <span className="h-1 w-10 rounded-full bg-[#CDB9A8]" aria-hidden="true" />
         </div>
 
-        {/* Top action buttons */}
-        <div className="absolute left-3 top-3 z-20 flex items-center gap-1.5">
+        {/* Top action buttons — vertically aligned with mobile zoom toggle below drag handle */}
+        <div className="absolute left-3 top-[30px] z-20 flex items-center gap-1.5 sm:top-3">
           <button
             type="button"
             onClick={() => onShareProduct(product)}
@@ -183,27 +240,94 @@ export function ProductQuickView({
           {/* Multi-angle same-garment gallery (uncropped on mobile) */}
           <div className="flex w-full shrink-0 flex-col bg-[#E9DED2] sm:w-[48%]">
             <div
-              className="relative aspect-[3/4] max-h-[60svh] w-full overflow-hidden bg-[#E9DED2] sm:aspect-auto sm:h-full sm:max-h-none sm:min-h-[480px] sm:flex-1"
+              className={`relative aspect-[3/4] max-h-[60svh] w-full overflow-hidden bg-[#E9DED2] sm:aspect-auto sm:h-full sm:max-h-none sm:min-h-[480px] sm:flex-1 ${
+                isZoomed ? 'cursor-zoom-out touch-none' : 'cursor-zoom-in'
+              }`}
               onTouchStart={handleTouchStart}
               onTouchEnd={handleTouchEnd}
+              onTouchMove={(e) => {
+                if (!isZoomed) return;
+                const touch = e.touches[0];
+                if (touch) updateZoomPoint(touch.clientX, touch.clientY, e.currentTarget);
+              }}
+              onMouseMove={(e) => {
+                if (!isZoomed) return;
+                updateZoomPoint(e.clientX, e.clientY, e.currentTarget);
+              }}
+              onClick={(e) => {
+                if (!isZoomed) {
+                  updateZoomPoint(e.clientX, e.clientY, e.currentTarget);
+                  setIsZoomed(true);
+                } else {
+                  setIsZoomed(false);
+                }
+              }}
             >
-              <img
-                key={`${product.id}-${safeIdx}-${activeSlide.src}`}
-                src={activeSlide.src}
-                alt={`${product.name} — ${activeSlide.label}`}
-                referrerPolicy="no-referrer"
-                className={`animate-fade-in h-full w-full transition-transform duration-300 ${
-                  activeSlide.focusClass?.includes('scale-')
-                    ? `object-cover ${activeSlide.focusClass}`
-                    : 'object-contain object-center'
-                }`}
-              />
+              {(() => {
+                const webp = getResponsiveWebp(activeSlide.src);
+                const imgEl = (
+                  <img
+                    key={`${product.id}-${safeIdx}-${activeSlide.src}`}
+                    src={activeSlide.src}
+                    alt={`${product.name} — ${activeSlide.label}`}
+                    width={webp?.width ?? 896}
+                    height={webp?.height ?? 1200}
+                    decoding="async"
+                    referrerPolicy="no-referrer"
+                    style={
+                      isZoomed
+                        ? {
+                            transform: 'scale(2)',
+                            transformOrigin: `${zoomOrigin.x}% ${zoomOrigin.y}%`,
+                          }
+                        : undefined
+                    }
+                    className={`animate-fade-in h-full w-full transition-transform duration-200 ${
+                      activeSlide.focusClass?.includes('scale-')
+                        ? `object-cover ${activeSlide.focusClass}`
+                        : 'object-contain object-center'
+                    }`}
+                  />
+                );
+                return webp ? (
+                  <picture className="block h-full w-full">
+                    <source
+                      type="image/webp"
+                      srcSet={webp.webpSrcSet}
+                      sizes="(max-width: 639px) 100vw, 432px"
+                    />
+                    {imgEl}
+                  </picture>
+                ) : (
+                  imgEl
+                );
+              })()}
 
-              {images.length > 1 && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIsZoomed((prev) => !prev);
+                }}
+                aria-label={isZoomed ? 'خروج از بزرگ‌نمایی' : 'بزرگ‌نمایی تصویر'}
+                aria-pressed={isZoomed}
+                className="absolute right-3 top-3 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#F1E8DE]/85 text-[#302722] backdrop-blur-sm transition-colors hover:bg-[#F1E8DE]"
+              >
+                {isZoomed ? (
+                  <ZoomOut className="h-4 w-4" strokeWidth={1.5} />
+                ) : (
+                  <ZoomIn className="h-4 w-4" strokeWidth={1.5} />
+                )}
+              </button>
+
+              {images.length > 1 && !isZoomed && (
                 <>
                   <button
                     type="button"
-                    onClick={goToPrev}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      goToPrev();
+                    }}
                     aria-label="تصویر قبلی"
                     className="absolute right-2.5 top-1/2 z-10 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-[#F1E8DE]/85 text-[#302722] backdrop-blur-sm transition-colors hover:bg-[#F1E8DE]"
                   >
@@ -211,7 +335,10 @@ export function ProductQuickView({
                   </button>
                   <button
                     type="button"
-                    onClick={goToNext}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      goToNext();
+                    }}
                     aria-label="تصویر بعدی"
                     className="absolute left-2.5 top-1/2 z-10 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-[#F1E8DE]/85 text-[#302722] backdrop-blur-sm transition-colors hover:bg-[#F1E8DE]"
                   >
@@ -262,7 +389,7 @@ export function ProductQuickView({
                         />
                       </span>
                       <span
-                        className={`line-clamp-1 w-full text-center text-[9px] leading-tight ${
+                        className={`line-clamp-1 w-full text-center text-[10px] leading-tight ${
                           active ? 'font-medium text-[#302722]' : 'text-[#51463F]'
                         }`}
                       >
@@ -294,7 +421,7 @@ export function ProductQuickView({
                   {formatToman(product.price)}
                 </p>
                 {hasDiscount && (
-                  <p className="tabular-persian text-[13px] text-[#A99A8B] line-through">
+                  <p className="tabular-persian text-[13px] text-[#51463F]/80 line-through">
                     {formatToman(product.compareAtPrice!)}
                   </p>
                 )}
@@ -310,22 +437,22 @@ export function ProductQuickView({
 
               <dl className="mt-4 grid grid-cols-2 gap-x-3 gap-y-2.5 border-t border-[#DCCABB] pt-3.5 text-[12px] sm:grid-cols-3">
                 <div>
-                  <dt className="text-[#A99A8B]">رنگ</dt>
+                  <dt className="text-[#51463F]">رنگ</dt>
                   <dd className="mt-0.5 font-medium text-[#302722]">{selectedColor}</dd>
                 </div>
                 <div>
-                  <dt className="text-[#A99A8B]">قد کار</dt>
+                  <dt className="text-[#51463F]">قد کار</dt>
                   <dd className="tabular-persian mt-0.5 font-medium text-[#302722]">
                     {product.lengthInfo}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-[#A99A8B]">فرم تن‌خور</dt>
+                  <dt className="text-[#51463F]">فرم تن‌خور</dt>
                   <dd className="mt-0.5 font-medium text-[#302722]">{product.fitInfo}</dd>
                 </div>
                 {product.fabric && (
                   <div className="col-span-2 sm:col-span-3">
-                    <dt className="text-[#A99A8B]">جنس پارچه</dt>
+                    <dt className="text-[#51463F]">جنس پارچه</dt>
                     <dd className="mt-0.5 font-medium text-[#302722]">{product.fabric}</dd>
                   </div>
                 )}
@@ -378,11 +505,11 @@ export function ProductQuickView({
 
               {/* Size selector with live stock */}
               <div className="mt-5">
-                <div className="mb-2 flex items-center justify-between gap-2">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
                   <span className="text-[13px] font-medium text-[#302722]">
                     انتخاب سایز
                   </span>
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-3">
                     <button
                       type="button"
                       onClick={onOpenSupport}
@@ -416,17 +543,17 @@ export function ProductQuickView({
                           setRestockDone(false);
                         }}
                         aria-pressed={isActive}
-                        className={`tabular-persian relative flex min-h-[46px] flex-col items-center justify-center rounded-xl border text-[14px] font-medium transition-colors ${
+                        className={`tabular-persian relative flex min-h-[46px] flex-col items-center justify-center rounded-xl border text-[14px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#302722] ${
                           isActive
                             ? 'border-[#302722] bg-[#302722] text-[#F1E8DE]'
                             : out
-                              ? 'border-[#DCCABB] bg-[#E9DED2]/30 text-[#A99A8B]'
+                              ? 'border-[#DCCABB] bg-[#E9DED2]/30 text-[#51463F]/65'
                               : 'border-[#CDB9A8] bg-[#E9DED2]/40 text-[#302722] hover:border-[#302722]'
                         }`}
                       >
                         <span className={out && !isActive ? 'line-through' : ''}>{size}</span>
                         {out && (
-                          <span className={`text-[9px] font-normal ${isActive ? 'text-[#E9DED2]' : 'text-[#A99A8B]'}`}>
+                          <span className={`text-[10px] font-normal ${isActive ? 'text-[#E9DED2]' : 'text-[#51463F]/75'}`}>
                             ناموجود
                           </span>
                         )}
@@ -454,13 +581,32 @@ export function ProductQuickView({
             {/* CTA or Back-in-Stock alert */}
             {isSizeOutOfStock ? (
               <div className="mt-5 space-y-2.5">
-                <button
-                  type="button"
-                  disabled
-                  className="min-h-[46px] w-full cursor-not-allowed rounded-full bg-[#CDB9A8] text-[13px] font-medium text-[#51463F]"
-                >
-                  ناموجود
-                </button>
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    disabled
+                    className="min-h-[46px] flex-1 cursor-not-allowed rounded-full bg-[#CDB9A8] text-[13px] font-medium text-[#51463F]"
+                  >
+                    ناموجود
+                  </button>
+                  {showWishlist && (
+                    <button
+                      type="button"
+                      onClick={() => onToggleWishlist(product.id)}
+                      aria-pressed={isWishlisted}
+                      aria-label={
+                        isWishlisted ? 'حذف از علاقه‌مندی‌ها' : 'افزودن به علاقه‌مندی‌ها'
+                      }
+                      className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-[#CDB9A8] bg-[#E9DED2]/60 text-[#302722] transition-colors hover:border-[#302722]"
+                    >
+                      <Heart
+                        className="h-5 w-5"
+                        strokeWidth={1.35}
+                        fill={isWishlisted ? '#302722' : 'none'}
+                      />
+                    </button>
+                  )}
+                </div>
                 <div className="rounded-xl border border-[#CDB9A8] bg-[#E9DED2]/60 p-3.5">
                   {restockDone ? (
                     <p className="flex items-center justify-center gap-2 text-[13px] font-medium text-[#302722]">
@@ -476,19 +622,31 @@ export function ProductQuickView({
                         <input
                           type="text"
                           dir="ltr"
+                          aria-label="شماره موبایل یا ایمیل برای اطلاع‌رسانی موجودی"
+                          aria-invalid={Boolean(restockError)}
                           value={restockContact}
-                          onChange={(e) => setRestockContact(e.target.value)}
+                          onChange={(e) => {
+                            setRestockContact(e.target.value);
+                            if (restockError) setRestockError(null);
+                          }}
                           placeholder="0912... یا ایمیل"
                           required
-                          className="min-h-[42px] flex-1 rounded-full border border-[#CDB9A8] bg-[#F1E8DE] px-4 text-left text-[13px] text-[#302722] placeholder:text-[#A99A8B] focus:border-[#302722] focus:outline-none"
+                          className={`min-h-[42px] flex-1 rounded-full border bg-[#F1E8DE] px-4 text-left text-[13px] text-[#302722] placeholder:text-[#51463F]/60 focus:border-[#302722] focus:outline-none ${
+                            restockError ? 'border-[#51463F]' : 'border-[#CDB9A8]'
+                          }`}
                         />
                         <button
                           type="submit"
-                          className="min-h-[42px] whitespace-nowrap shrink-0 rounded-full bg-[#302722] px-5 text-[12px] font-medium text-[#F1E8DE] hover:bg-[#51463F]"
+                          className="min-h-[42px] whitespace-nowrap shrink-0 rounded-full bg-[#302722] px-5 text-[12px] font-medium text-[#F1E8DE] hover:bg-[#51463F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#302722]"
                         >
                           ثبت
                         </button>
                       </div>
+                      {restockError && (
+                        <p role="alert" className="text-[11px] font-medium text-[#302722]">
+                          {restockError}
+                        </p>
+                      )}
                     </form>
                   )}
                 </div>
@@ -538,15 +696,35 @@ export function ProductQuickView({
                       className="group flex flex-col text-right"
                     >
                       <div className="aspect-[3/4] w-full overflow-hidden rounded-lg bg-[#E9DED2]">
-                        <img
-                          src={item.image}
-                          alt={item.name}
-                          loading="lazy"
-                          decoding="async"
-                          className={`h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.04] ${
-                            item.imageFocusClass ?? 'object-center'
-                          }`}
-                        />
+                        {(() => {
+                          const webp = getResponsiveWebp(item.image);
+                          const imgEl = (
+                            <img
+                              src={item.image}
+                              alt=""
+                              width={webp?.width ?? 896}
+                              height={webp?.height ?? 1200}
+                              loading="lazy"
+                              decoding="async"
+                              referrerPolicy="no-referrer"
+                              className={`h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.04] ${
+                                item.imageFocusClass ?? 'object-center'
+                              }`}
+                            />
+                          );
+                          return webp ? (
+                            <picture className="block h-full w-full">
+                              <source
+                                type="image/webp"
+                                srcSet={webp.webpSrcSet}
+                                sizes="(max-width: 639px) 28vw, 130px"
+                              />
+                              {imgEl}
+                            </picture>
+                          ) : (
+                            imgEl
+                          );
+                        })()}
                       </div>
                       <span className="mt-1.5 line-clamp-1 text-[11px] font-medium text-[#302722]">
                         {item.name}
@@ -558,6 +736,57 @@ export function ProductQuickView({
                   ))}
                 </div>
               </div>
+            )}
+          </div>
+        </div>
+
+        {/* Mobile sticky purchase bar */}
+        <div className="flex shrink-0 items-center justify-between gap-2.5 border-t border-[#DCCABB] bg-[#F1E8DE]/95 px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-sm sm:hidden">
+          <div className="min-w-0">
+            <p className="tabular-persian truncate text-[14px] font-semibold text-[#302722]">
+              {formatToman(product.price)}
+            </p>
+            <p className="tabular-persian truncate text-[11px] text-[#51463F]">
+              سایز {selectedSize} · {selectedColor}
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            {showWishlist && (
+              <button
+                type="button"
+                onClick={() => onToggleWishlist(product.id)}
+                aria-pressed={isWishlisted}
+                aria-label={
+                  isWishlisted ? 'حذف از علاقه‌مندی‌ها' : 'افزودن به علاقه‌مندی‌ها'
+                }
+                className="inline-flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full border border-[#CDB9A8] bg-[#E9DED2]/65 text-[#302722] transition-colors hover:border-[#302722] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#302722]"
+              >
+                <Heart
+                  className="h-[18px] w-[18px]"
+                  strokeWidth={1.35}
+                  fill={isWishlisted ? '#302722' : 'none'}
+                />
+              </button>
+            )}
+            {isSizeOutOfStock ? (
+              <button
+                type="button"
+                disabled
+                className="min-h-[42px] shrink-0 cursor-not-allowed rounded-full bg-[#CDB9A8] px-5 text-[12px] font-medium text-[#51463F]"
+              >
+                ناموجود
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  onAddToCart(product, selectedSize, selectedColor);
+                  onClose();
+                }}
+                className="min-h-[42px] shrink-0 whitespace-nowrap rounded-full bg-[#302722] px-5 text-[13px] font-medium text-[#F1E8DE] transition-colors hover:bg-[#51463F] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#302722]"
+              >
+                افزودن به سبد
+              </button>
             )}
           </div>
         </div>

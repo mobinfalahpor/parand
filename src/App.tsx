@@ -150,6 +150,8 @@ export default function App() {
   const [infoModal, setInfoModal] = useState<InfoModalType>(null);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+  const backgroundRef = useRef<HTMLDivElement | null>(null);
+  const checkoutSubmittingRef = useRef<boolean>(false);
 
   // Check if current URL matches secret admin route via backend
   useEffect(() => {
@@ -210,7 +212,7 @@ export default function App() {
   useEffect(() => saveStoredJson(STORAGE_KEYS.wishlist, wishlistIds), [wishlistIds]);
   useEffect(() => saveStoredJson(STORAGE_KEYS.cart, cartItems), [cartItems]);
 
-  // Deep-link support for ?product=<slug|id> and #product=<slug|id>
+  // Deep-link support for ?product=<slug|id> and #product=<slug|id> (including browser Back)
   useEffect(() => {
     const syncFromUrl = () => {
       const params = new URLSearchParams(window.location.search);
@@ -221,7 +223,10 @@ export default function App() {
         : hash.startsWith('#product=')
           ? decodeURIComponent(hash.replace('#product=', '')).trim()
           : '';
-      if (!key) return;
+      if (!key) {
+        setActiveProduct(null);
+        return;
+      }
       const found = products.find((p) => p.slug === key || p.id === key);
       if (found) setActiveProduct(found);
     };
@@ -232,6 +237,15 @@ export default function App() {
       window.removeEventListener('hashchange', syncFromUrl);
       window.removeEventListener('popstate', syncFromUrl);
     };
+  }, [products]);
+
+  // Keep activeProduct fresh after Firestore catalog hydration updates prices/stock
+  useEffect(() => {
+    setActiveProduct((current) => {
+      if (!current) return null;
+      const fresh = products.find((p) => p.id === current.id);
+      return fresh && fresh !== current ? fresh : current;
+    });
   }, [products]);
 
   // Dynamic SEO title, OpenGraph, and Product JSON-LD
@@ -282,22 +296,37 @@ export default function App() {
     }
   }, [activeProduct]);
 
-  const openProduct = useCallback((product: Product) => {
-    setActiveProduct(product);
-    try {
-      const slugOrId = product.slug || product.id;
-      const url = new URL(window.location.href);
-      url.searchParams.set('product', slugOrId);
-      url.hash = '';
-      window.history.replaceState(null, '', url.pathname + url.search);
-    } catch {
-      // Ignore history API limits
-    }
-  }, []);
+  const openProduct = useCallback(
+    (product: Product) => {
+      const alreadyOpen = Boolean(activeProduct);
+      setActiveProduct(product);
+      try {
+        const slugOrId = product.slug || product.id;
+        const url = new URL(window.location.href);
+        const currentKey = url.searchParams.get('product');
+        if (currentKey === slugOrId) return;
+        url.searchParams.set('product', slugOrId);
+        url.hash = '';
+        const nextUrl = url.pathname + url.search;
+        if (alreadyOpen && window.history.state?.parandProduct) {
+          window.history.replaceState({ parandProduct: slugOrId }, '', nextUrl);
+        } else {
+          window.history.pushState({ parandProduct: slugOrId }, '', nextUrl);
+        }
+      } catch {
+        // Ignore history API limits
+      }
+    },
+    [activeProduct]
+  );
 
   const closeProduct = useCallback(() => {
     setActiveProduct(null);
     try {
+      if (window.history.state?.parandProduct) {
+        window.history.back();
+        return;
+      }
       const url = new URL(window.location.href);
       url.searchParams.delete('product');
       if (url.hash.startsWith('#product=')) url.hash = '';
@@ -317,6 +346,12 @@ export default function App() {
     Boolean(infoModal);
 
   useEffect(() => {
+    const bg = backgroundRef.current;
+    if (!bg) return;
+    bg.inert = hasOverlay;
+  }, [hasOverlay]);
+
+  useEffect(() => {
     if (!hasOverlay) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -324,8 +359,9 @@ export default function App() {
       if (e.key === 'Escape') {
         if (isSupportOpen) setIsSupportOpen(false);
         else if (infoModal) setInfoModal(null);
-        else if (isCheckoutOpen) setIsCheckoutOpen(false);
-        else if (activeProduct) closeProduct();
+        else if (isCheckoutOpen) {
+          if (!checkoutSubmittingRef.current) setIsCheckoutOpen(false);
+        } else if (activeProduct) closeProduct();
         else if (isCartOpen) setIsCartOpen(false);
         else if (isSearchOpen) setIsSearchOpen(false);
         else if (isMenuOpen) setIsMenuOpen(false);
@@ -439,6 +475,16 @@ export default function App() {
         showToast('این سایز موجود نیست.');
         return;
       }
+      const existing = cartItems.find(
+        (item) =>
+          item.productId === product.id &&
+          item.size === size &&
+          item.colorName === colorName
+      );
+      if (existing && existing.quantity >= availableQty) {
+        showToast(`حداکثر موجودی سایز ${size} در سبد شماست.`);
+        return;
+      }
       setCartItems((prev) => {
         const idx = prev.findIndex(
           (item) =>
@@ -447,10 +493,7 @@ export default function App() {
             item.colorName === colorName
         );
         if (idx >= 0) {
-          if (prev[idx].quantity >= availableQty) {
-            showToast(`حداکثر موجودی سایز ${size} در سبد شماست.`);
-            return prev;
-          }
+          if (prev[idx].quantity >= availableQty) return prev;
           const next = [...prev];
           next[idx] = { ...next[idx], quantity: next[idx].quantity + 1 };
           return next;
@@ -459,13 +502,13 @@ export default function App() {
       });
       showToast(`«${product.name}» به سبد خرید اضافه شد.`);
     },
-    [showToast]
+    [cartItems, showToast]
   );
 
   const handleUpdateCartQty = useCallback(
     (productId: string, size: ProductSize, colorName: string, delta: number) => {
       const product = products.find((p) => p.id === productId);
-      const maxStock = product ? (product.stock[size] ?? 0) : 99;
+      const maxStock = product ? (product.available ? (product.stock[size] ?? 0) : 0) : 99;
       setCartItems((prev) =>
         prev
           .map((item) => {
@@ -682,6 +725,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#F1E8DE] text-[#302722]">
+      <div ref={backgroundRef} aria-hidden={hasOverlay || undefined}>
       <Header
         cartCount={cartCount}
         wishlistCount={wishlistIds.length}
@@ -724,7 +768,7 @@ export default function App() {
         <section
           id="collection"
           aria-labelledby="collection-heading"
-          className="mx-auto max-w-[1280px] px-4 pb-16 pt-2 sm:px-6 lg:px-10 lg:pb-24"
+          className="scroll-mt-20 mx-auto max-w-[1280px] px-4 pb-16 pt-2 sm:px-6 lg:px-10 lg:pb-24"
         >
           <div className="mb-6 flex flex-col gap-4 border-b border-[#DCCABB] pb-4 sm:flex-row sm:items-end sm:justify-between lg:mb-8">
             <div className="flex items-baseline gap-2.5">
@@ -754,7 +798,7 @@ export default function App() {
                         type="button"
                         onClick={() => setSortBy(opt.id)}
                         aria-pressed={active}
-                        className={`whitespace-nowrap shrink-0 rounded-full px-3.5 py-1.5 text-[12px] font-medium transition-colors ${
+                        className={`whitespace-nowrap shrink-0 rounded-full px-3.5 py-1.5 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#302722] ${
                           active
                             ? 'bg-[#302722] text-[#F1E8DE]'
                             : 'text-[#51463F] hover:text-[#302722]'
@@ -775,7 +819,7 @@ export default function App() {
                     setSelectedCategory('all');
                     setSelectedColor('all');
                   }}
-                  className="whitespace-nowrap shrink-0 text-[13px] font-medium text-[#51463F] underline underline-offset-4 transition-colors hover:text-[#302722]"
+                  className="whitespace-nowrap shrink-0 text-[13px] font-medium text-[#51463F] underline underline-offset-4 transition-colors hover:text-[#302722] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#302722]"
                 >
                   نمایش همه
                 </button>
@@ -882,6 +926,7 @@ export default function App() {
         onOpenSupport={() => setIsSupportOpen(true)}
         onShowToast={showToast}
       />
+      </div>
 
       {/* All inline public overlays — zero login page, zero admin links */}
       <MenuDrawer
@@ -903,6 +948,7 @@ export default function App() {
       <SearchOverlay
         isOpen={isSearchOpen}
         products={products}
+        categories={categories}
         onClose={() => setIsSearchOpen(false)}
         onSelectProduct={openProduct}
         onSelectCategory={handleSelectCategory}
@@ -928,9 +974,11 @@ export default function App() {
         onBrowseProducts={() => {
           setWishlistOnly(false);
           setSelectedCategory('all');
+          setSelectedColor('all');
           scrollToSection('collection');
         }}
         onProceedToCheckout={() => setIsCheckoutOpen(true)}
+        onOpenProduct={openProduct}
       />
 
       <CheckoutModal
@@ -940,6 +988,9 @@ export default function App() {
         appliedCode={appliedCode}
         onClose={() => setIsCheckoutOpen(false)}
         onOrderCreated={handleOrderCreated}
+        onSubmittingChange={(val) => {
+          checkoutSubmittingRef.current = val;
+        }}
       />
 
       <SupportModal
@@ -973,7 +1024,7 @@ export default function App() {
       />
 
       {showFloatingSupport && !hasOverlay && !toast && (
-        <div className="animate-fade-slide-up fixed bottom-5 left-4 z-40 flex items-center gap-1 rounded-full border border-[#CDB9A8] bg-[#302722] p-1 text-[#F1E8DE] shadow-lg sm:bottom-6 sm:left-6">
+        <div className="animate-fade-slide-up fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] left-4 z-40 flex items-center gap-1 rounded-full border border-[#CDB9A8] bg-[#302722] p-1 text-[#F1E8DE] shadow-lg sm:bottom-6 sm:left-6">
           <button
             type="button"
             onClick={() => {
@@ -1004,7 +1055,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="animate-fade-slide-up pointer-events-none fixed inset-x-4 bottom-6 z-[75] flex justify-center"
+          className="animate-fade-slide-up pointer-events-none fixed inset-x-4 bottom-[max(1.5rem,env(safe-area-inset-bottom))] z-[75] flex justify-center"
         >
           <p className="rounded-full bg-[#302722] px-6 py-3 text-[13px] font-medium text-[#F1E8DE] shadow-lg">
             {toast}

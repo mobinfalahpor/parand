@@ -74,11 +74,15 @@ export function Footer({
 
   return (
     <footer className="border-t border-[#DCCABB] bg-[#F1E8DE]">
-      <div className="mx-auto max-w-[1280px] px-5 py-12 sm:px-6 lg:px-10 lg:py-16">
+      <div className="mx-auto max-w-[1280px] px-5 pt-12 pb-[max(3rem,env(safe-area-inset-bottom))] sm:px-6 lg:px-10 lg:py-16">
         <div className="flex flex-col items-center text-center">
           <img
             src={parandLogo}
             alt="پرند استایل"
+            width={632}
+            height={464}
+            loading="lazy"
+            decoding="async"
             className="h-auto w-[148px] select-none object-contain sm:w-[172px]"
           />
 
@@ -116,6 +120,7 @@ export function Footer({
                     id="newsletter-email"
                     type="email"
                     inputMode="email"
+                    autoComplete="email"
                     dir="ltr"
                     value={email}
                     onChange={(e) => {
@@ -124,7 +129,9 @@ export function Footer({
                     }}
                     placeholder="name@example.com"
                     aria-invalid={Boolean(error)}
-                    className="min-h-[48px] flex-1 rounded-full border border-[#CDB9A8] bg-[#E9DED2]/50 px-5 text-center text-[14px] text-[#302722] placeholder:text-[#A99A8B] focus:border-[#302722] focus:bg-[#F1E8DE] focus:outline-none sm:text-left"
+                    className={`min-h-[48px] flex-1 rounded-full border bg-[#E9DED2]/50 px-5 text-center text-[14px] text-[#302722] placeholder:text-[#51463F]/60 focus:border-[#302722] focus:bg-[#F1E8DE] focus:outline-none sm:text-left ${
+                      error ? 'border-[#51463F]' : 'border-[#CDB9A8]'
+                    }`}
                   />
                   <button
                     type="submit"
@@ -224,7 +231,7 @@ export function Footer({
             ))}
           </nav>
 
-          <p className="mt-6 text-[12px] text-[#A99A8B]">© ۱۴۰۵ پرند استایل</p>
+          <p className="mt-6 text-[12px] text-[#51463F]">© ۱۴۰۵ پرند استایل</p>
         </div>
       </div>
     </footer>

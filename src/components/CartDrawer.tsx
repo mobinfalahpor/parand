@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Loader2, Minus, Plus, ShoppingBag, Tag, Trash2, X } from 'lucide-react';
 import { FREE_SHIPPING_THRESHOLD, SHIPPING_COST } from '../data/catalog';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 import { lookupDiscountCode } from '../lib/storeRepo';
 import type { CartItem, DiscountCode, Product, ProductSize } from '../types';
-import { formatToman, toPersianDigits } from '../utils/format';
+import { formatToman, toLatinDigits, toPersianDigits } from '../utils/format';
+import { getResponsiveWebp } from '../utils/responsiveImages';
 
 interface CartDrawerProps {
   isOpen: boolean;
@@ -17,6 +19,7 @@ interface CartDrawerProps {
   onClearCart: () => void;
   onBrowseProducts: () => void;
   onProceedToCheckout: () => void;
+  onOpenProduct?: (product: Product) => void;
 }
 
 export function CartDrawer({
@@ -31,10 +34,20 @@ export function CartDrawer({
   onClearCart,
   onBrowseProducts,
   onProceedToCheckout,
+  onOpenProduct,
 }: CartDrawerProps) {
   const [codeInput, setCodeInput] = useState('');
   const [codeError, setCodeError] = useState<string | null>(null);
   const [validatingCode, setValidatingCode] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const dialogRef = useDialogFocus<HTMLElement>(isOpen);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setConfirmClear(false);
+      setCodeError(null);
+    }
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -66,10 +79,14 @@ export function CartDrawer({
     100,
     Math.round((afterDiscount / FREE_SHIPPING_THRESHOLD) * 100)
   );
+  const hasStockIssue = detailedItems.some(({ product, size, quantity }) => {
+    const maxStock = product.available ? (product.stock[size] ?? 0) : 0;
+    return maxStock < quantity;
+  });
 
   const handleApplyCode = async (e: React.FormEvent) => {
     e.preventDefault();
-    const cleaned = codeInput.trim().toUpperCase();
+    const cleaned = toLatinDigits(codeInput).trim().toUpperCase();
     if (!cleaned) return;
     setValidatingCode(true);
     setCodeError(null);
@@ -119,7 +136,11 @@ export function CartDrawer({
         className="animate-fade-in fixed inset-0 bg-[#302722]/45 backdrop-blur-[2px]"
       />
 
-      <aside className="animate-drawer-left relative z-10 flex h-full w-[92%] max-w-[410px] flex-col bg-[#F1E8DE] text-[#302722]">
+      <aside
+        ref={dialogRef}
+        tabIndex={-1}
+        className="animate-drawer-left relative z-10 flex h-full w-[92%] max-w-[410px] flex-col bg-[#F1E8DE] text-[#302722] outline-none"
+      >
         <div className="flex h-14 items-center justify-between border-b border-[#DCCABB] px-5">
           <div className="flex items-center gap-2">
             <h2 className="text-[16px] font-semibold">سبد خرید</h2>
@@ -148,7 +169,14 @@ export function CartDrawer({
                 ? 'سفارش شما شامل ارسال رایگان است.'
                 : `تا ارسال رایگان: ${formatToman(remainingForFree)}`}
             </p>
-            <div className="mt-2 h-[2px] w-full overflow-hidden rounded-full bg-[#DCCABB]">
+            <div
+              role="progressbar"
+              aria-valuenow={progressPercent}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label="پیشرفت تا ارسال رایگان"
+              className="mt-2 h-[2px] w-full overflow-hidden rounded-full bg-[#DCCABB]"
+            >
               <div
                 className="h-full bg-[#302722] transition-[width] duration-300"
                 style={{ width: `${progressPercent}%` }}
@@ -180,37 +208,83 @@ export function CartDrawer({
           ) : (
             <div className="flex flex-col divide-y divide-[#DCCABB]">
               {detailedItems.map(({ product, size, colorName, quantity }) => {
-                const maxStock = product.stock[size] ?? 0;
+                const maxStock = product.available ? (product.stock[size] ?? 0) : 0;
+                const matchedColorImage = product.colors?.find(
+                  (c) => c.name === colorName && c.image
+                )?.image;
+                const thumbSrc = matchedColorImage || product.image;
+                const exceedsStock = maxStock < quantity;
                 return (
                   <div
                     key={`${product.id}-${size}-${colorName}`}
                     className="flex gap-3.5 py-4 first:pt-0"
                   >
-                    <div className="h-24 w-20 shrink-0 overflow-hidden rounded-lg bg-[#E9DED2]">
-                      <img
-                        src={product.image}
-                        alt={product.name}
-                        referrerPolicy="no-referrer"
-                        className={`h-full w-full object-cover ${
-                          product.imageFocusClass ?? 'object-center'
-                        }`}
-                      />
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!onOpenProduct) return;
+                        onClose();
+                        onOpenProduct(product);
+                      }}
+                      aria-label={`مشاهده ${product.name}`}
+                      className="h-24 w-20 shrink-0 overflow-hidden rounded-lg bg-[#E9DED2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#302722]"
+                    >
+                      {(() => {
+                        const webp = getResponsiveWebp(thumbSrc);
+                        const imgEl = (
+                          <img
+                            src={thumbSrc}
+                            alt=""
+                            width={webp?.width ?? 896}
+                            height={webp?.height ?? 1200}
+                            loading="lazy"
+                            decoding="async"
+                            referrerPolicy="no-referrer"
+                            className={`h-full w-full object-cover ${
+                              product.imageFocusClass ?? 'object-center'
+                            } ${!product.available ? 'opacity-65' : ''}`}
+                          />
+                        );
+                        return webp ? (
+                          <picture className="block h-full w-full">
+                            <source type="image/webp" srcSet={webp.webpSrcSet} sizes="80px" />
+                            {imgEl}
+                          </picture>
+                        ) : (
+                          imgEl
+                        );
+                      })()}
+                    </button>
                     <div className="flex min-w-0 flex-1 flex-col justify-between">
                       <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!onOpenProduct) return;
+                            onClose();
+                            onOpenProduct(product);
+                          }}
+                          className="min-w-0 text-right focus-visible:outline-none focus-visible:underline"
+                        >
                           <h3 className="truncate text-[14px] font-medium text-[#302722]">
                             {product.name}
                           </h3>
                           <p className="mt-0.5 text-[12px] text-[#51463F]">
                             سایز {size} · {colorName}
                           </p>
-                        </div>
+                          {exceedsStock && (
+                            <p className="tabular-persian mt-0.5 text-[11px] font-medium text-[#302722]">
+                              {maxStock <= 0
+                                ? 'ناموجود — لطفاً حذف کنید'
+                                : `موجودی فعلی: ${toPersianDigits(maxStock)} عدد`}
+                            </p>
+                          )}
+                        </button>
                         <button
                           type="button"
                           onClick={() => onRemoveItem(product.id, size, colorName)}
                           aria-label={`حذف ${product.name}`}
-                          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#A99A8B] transition-colors hover:bg-[#E9DED2] hover:text-[#302722]"
+                          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#51463F] transition-colors hover:bg-[#E9DED2] hover:text-[#302722] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#302722]"
                         >
                           <Trash2 className="h-4 w-4" strokeWidth={1.35} />
                         </button>
@@ -223,7 +297,7 @@ export function CartDrawer({
                             disabled={quantity >= maxStock}
                             onClick={() => onUpdateQty(product.id, size, colorName, 1)}
                             aria-label="افزایش تعداد"
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-r-full text-[#302722] transition-colors hover:bg-[#E9DED2] disabled:opacity-40"
+                            className="inline-flex h-9 w-9 items-center justify-center rounded-r-full text-[#302722] transition-colors hover:bg-[#E9DED2] disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#302722]"
                           >
                             <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
                           </button>
@@ -234,7 +308,7 @@ export function CartDrawer({
                             type="button"
                             onClick={() => onUpdateQty(product.id, size, colorName, -1)}
                             aria-label="کاهش تعداد"
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-l-full text-[#302722] transition-colors hover:bg-[#E9DED2]"
+                            className="inline-flex h-9 w-9 items-center justify-center rounded-l-full text-[#302722] transition-colors hover:bg-[#E9DED2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#302722]"
                           >
                             <Minus className="h-3.5 w-3.5" strokeWidth={1.5} />
                           </button>
@@ -253,7 +327,7 @@ export function CartDrawer({
         </div>
 
         {detailedItems.length > 0 && (
-          <div className="border-t border-[#DCCABB] bg-[#E9DED2]/55 px-5 py-4">
+          <div className="border-t border-[#DCCABB] bg-[#E9DED2]/55 px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
             {/* Discount Code — validated against central DB */}
             <div className="mb-3.5">
               {appliedCode ? (
@@ -275,13 +349,14 @@ export function CartDrawer({
                   <input
                     type="text"
                     dir="ltr"
+                    aria-label="کد تخفیف"
                     value={codeInput}
                     onChange={(e) => {
                       setCodeInput(e.target.value);
                       if (codeError) setCodeError(null);
                     }}
                     placeholder="کد تخفیف"
-                    className="min-h-[40px] flex-1 rounded-full border border-[#CDB9A8] bg-[#F1E8DE] px-4 text-left text-[12px] text-[#302722] placeholder:text-right placeholder:text-[#A99A8B] focus:border-[#302722] focus:outline-none"
+                    className="min-h-[40px] flex-1 rounded-full border border-[#CDB9A8] bg-[#F1E8DE] px-4 text-left text-[12px] text-[#302722] placeholder:text-right placeholder:text-[#51463F]/60 focus:border-[#302722] focus:outline-none"
                   />
                   <button
                     type="submit"
@@ -323,24 +398,56 @@ export function CartDrawer({
               </p>
             </div>
 
+            {hasStockIssue && (
+              <p role="alert" className="mt-2.5 text-[11px] font-medium text-[#302722]">
+                موجودی برخی کالاهای سبد خرید تغییر کرده است. لطفاً تعداد را اصلاح کنید.
+              </p>
+            )}
+
             <button
               type="button"
+              disabled={hasStockIssue}
               onClick={() => {
                 onClose();
                 onProceedToCheckout();
               }}
-              className="mt-3.5 min-h-[48px] w-full rounded-full bg-[#302722] text-[14px] font-medium text-[#F1E8DE] transition-colors hover:bg-[#51463F] active:scale-[0.99]"
+              className="mt-3.5 min-h-[48px] w-full rounded-full bg-[#302722] text-[14px] font-medium text-[#F1E8DE] transition-colors hover:bg-[#51463F] active:scale-[0.99] disabled:cursor-not-allowed disabled:bg-[#CDB9A8] disabled:text-[#51463F]"
             >
               ادامه ثبت سفارش
             </button>
 
-            <button
-              type="button"
-              onClick={onClearCart}
-              className="mt-2 w-full py-1 text-[12px] text-[#51463F] underline-offset-4 hover:text-[#302722] hover:underline"
-            >
-              خالی کردن سبد خرید
-            </button>
+            {confirmClear ? (
+              <div className="mt-2.5 flex items-center justify-between gap-2 rounded-full border border-[#CDB9A8] bg-[#F1E8DE] px-3.5 py-1.5 text-[12px]">
+                <span className="text-[#302722]">سبد خرید خالی شود؟</span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmClear(false);
+                      onClearCart();
+                    }}
+                    className="font-semibold text-[#302722] underline underline-offset-4 hover:text-[#51463F]"
+                  >
+                    بله
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmClear(false)}
+                    className="text-[#51463F] hover:text-[#302722]"
+                  >
+                    انصراف
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmClear(true)}
+                className="mt-2 w-full py-1 text-[12px] text-[#51463F] underline-offset-4 hover:text-[#302722] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#302722]"
+              >
+                خالی کردن سبد خرید
+              </button>
+            )}
           </div>
         )}
       </aside>

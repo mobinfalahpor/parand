@@ -87,6 +87,24 @@ export function CoatLineIcon({ className = 'w-9 h-9' }: IconProps) {
   );
 }
 
+export function DefaultGarmentIcon({ className = 'w-9 h-9' }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 48 48"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M24 14a3 3 0 1 0-3-3" />
+      <path d="M24 14v3.5L9.5 28.5c-1.1.8-.5 2.5.8 2.5h27.4c1.3 0 1.9-1.7.8-2.5L24 17.5" />
+    </svg>
+  );
+}
+
 export function CategoryIcon({
   category,
   className,
@@ -103,6 +121,8 @@ export function CategoryIcon({
       return <TrousersLineIcon className={className} />;
     case 'coat':
       return <CoatLineIcon className={className} />;
+    default:
+      return <DefaultGarmentIcon className={className} />;
   }
 }
 

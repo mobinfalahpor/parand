@@ -7,6 +7,7 @@ import {
   X,
 } from 'lucide-react';
 import { FREE_SHIPPING_THRESHOLD, SHIPPING_ZONES } from '../data/catalog';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 import { submitOrderToFirestore } from '../lib/storeRepo';
 import { sanitizeExternalUrl } from '../lib/safeUrl';
 import type {
@@ -17,7 +18,7 @@ import type {
   Product,
   ShippingMethodId,
 } from '../types';
-import { formatToman, toPersianDigits } from '../utils/format';
+import { formatToman, toLatinDigits, toPersianDigits } from '../utils/format';
 
 interface CheckoutModalProps {
   isOpen: boolean;
@@ -26,6 +27,7 @@ interface CheckoutModalProps {
   appliedCode: DiscountCode | null;
   onClose: () => void;
   onOrderCreated: (order: OrderRecord) => void;
+  onSubmittingChange?: (submitting: boolean) => void;
 }
 
 type CheckoutStep = 'info' | 'submitted';
@@ -37,6 +39,7 @@ export function CheckoutModal({
   appliedCode,
   onClose,
   onOrderCreated,
+  onSubmittingChange,
 }: CheckoutModalProps) {
   const [step, setStep] = useState<CheckoutStep>('info');
   const [fullName, setFullName] = useState('');
@@ -51,6 +54,8 @@ export function CheckoutModal({
   const [createdOrder, setCreatedOrder] = useState<OrderRecord | null>(null);
   const [gatewayNotice, setGatewayNotice] = useState<string>('');
   const idempotencyRef = useRef<string>('');
+  const errorRef = useRef<HTMLParagraphElement | null>(null);
+  const dialogRef = useDialogFocus<HTMLDivElement>(isOpen);
 
   useEffect(() => {
     if (isOpen) {
@@ -61,6 +66,29 @@ export function CheckoutModal({
       setGatewayNotice('');
     }
   }, [isOpen]);
+
+  useEffect(() => {
+    if (error && errorRef.current) {
+      errorRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }, [error]);
+
+  useEffect(() => {
+    onSubmittingChange?.(submitting);
+    return () => {
+      if (submitting) onSubmittingChange?.(false);
+    };
+  }, [submitting, onSubmittingChange]);
+
+  useEffect(() => {
+    if (!submitting) return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [submitting]);
 
   const { subtotal, discountAmount, shippingCost, selectedZone, total, installment, itemCount } =
     useMemo(() => {
@@ -95,6 +123,7 @@ export function CheckoutModal({
   if (!isOpen) return null;
 
   const resetAndClose = () => {
+    if (submitting) return;
     setStep('info');
     setError(null);
     setCreatedOrder(null);
@@ -108,13 +137,21 @@ export function CheckoutModal({
       setError('لطفاً نام و نام خانوادگی را وارد کنید.');
       return;
     }
-    const cleanPhone = phone.replace(/[^\d۰-۹]/g, '');
-    if (cleanPhone.length < 10) {
-      setError('لطفاً شماره موبایل معتبر وارد کنید.');
+    let cleanPhone = toLatinDigits(phone).replace(/\D/g, '');
+    if (cleanPhone.startsWith('0098')) cleanPhone = `0${cleanPhone.slice(4)}`;
+    else if (cleanPhone.startsWith('98') && cleanPhone.length === 12) cleanPhone = `0${cleanPhone.slice(2)}`;
+    else if (cleanPhone.startsWith('9') && cleanPhone.length === 10) cleanPhone = `0${cleanPhone}`;
+    if (!/^09\d{9}$/.test(cleanPhone)) {
+      setError('لطفاً شماره موبایل ۱۱ رقمی معتبر (شروع با 09) وارد کنید.');
       return;
     }
     if (!address.trim() || address.trim().length < 5) {
       setError('لطفاً نشانی کامل ارسال را وارد کنید.');
+      return;
+    }
+    const cleanPostal = toLatinDigits(postalCode).replace(/\D/g, '');
+    if (postalCode.trim() && cleanPostal.length !== 10) {
+      setError('کد پستی باید ۱۰ رقم باشد (یا این بخش را خالی بگذارید).');
       return;
     }
 
@@ -192,10 +229,10 @@ export function CheckoutModal({
         idempotencyKey: idKey,
         createdAtLabel: new Date().toLocaleDateString('fa-IR'),
         fullName: fullName.trim(),
-        phone: phone.trim(),
+        phone: cleanPhone,
         city: city.trim(),
         address: address.trim(),
-        postalCode: postalCode.trim() || undefined,
+        postalCode: cleanPostal || undefined,
         shippingZone,
         shippingLabel: selectedZone.label,
         shippingCost,
@@ -241,16 +278,21 @@ export function CheckoutModal({
         className="animate-fade-in fixed inset-0 bg-[#302722]/55 backdrop-blur-[2px]"
       />
 
-      <div className="animate-sheet-up relative z-10 flex max-h-[92svh] w-full max-w-[560px] flex-col overflow-hidden rounded-t-3xl bg-[#F1E8DE] text-[#302722] sm:rounded-2xl">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="animate-sheet-up relative z-10 flex max-h-[92svh] w-full max-w-[560px] flex-col overflow-hidden rounded-t-3xl bg-[#F1E8DE] text-[#302722] outline-none sm:rounded-2xl"
+      >
         <div className="flex h-14 shrink-0 items-center justify-between border-b border-[#DCCABB] px-5">
           <h2 className="text-[16px] font-semibold">
             {step === 'info' ? 'اطلاعات ارسال و ثبت سفارش' : 'رسید ثبت سفارش'}
           </h2>
           <button
             type="button"
+            disabled={submitting}
             onClick={resetAndClose}
             aria-label="بستن"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-full text-[#302722] hover:bg-[#E9DED2]"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-full text-[#302722] hover:bg-[#E9DED2] disabled:opacity-40"
           >
             <X className="h-5 w-5" strokeWidth={1.35} />
           </button>
@@ -276,10 +318,11 @@ export function CheckoutModal({
                     id="chk-name"
                     type="text"
                     required
+                    autoComplete="name"
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="نام و نام خانوادگی"
-                    className="min-h-[44px] w-full rounded-xl border border-[#CDB9A8] bg-[#F1E8DE] px-3.5 text-[14px] text-[#302722] placeholder:text-[#A99A8B] focus:border-[#302722] focus:outline-none"
+                    className="min-h-[44px] w-full rounded-xl border border-[#CDB9A8] bg-[#F1E8DE] px-3.5 text-[14px] text-[#302722] placeholder:text-[#51463F]/60 focus:border-[#302722] focus:outline-none"
                   />
                 </div>
                 <div>
@@ -291,11 +334,12 @@ export function CheckoutModal({
                     type="tel"
                     dir="ltr"
                     required
+                    autoComplete="tel"
                     inputMode="tel"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="09123456789"
-                    className="min-h-[44px] w-full rounded-xl border border-[#CDB9A8] bg-[#F1E8DE] px-3.5 text-left text-[14px] text-[#302722] placeholder:text-[#A99A8B] focus:border-[#302722] focus:outline-none"
+                    className="min-h-[44px] w-full rounded-xl border border-[#CDB9A8] bg-[#F1E8DE] px-3.5 text-left text-[14px] text-[#302722] placeholder:text-[#51463F]/60 focus:border-[#302722] focus:outline-none"
                   />
                 </div>
               </div>
@@ -310,7 +354,7 @@ export function CheckoutModal({
                     const active = shippingZone === zone.id;
                     const free =
                       !zone.payOnDelivery &&
-                      subtotal - discountAmount >= FREE_SHIPPING_THRESHOLD;
+                      Math.max(0, subtotal - discountAmount) >= FREE_SHIPPING_THRESHOLD;
                     return (
                       <button
                         key={zone.id}
@@ -353,6 +397,7 @@ export function CheckoutModal({
                     id="chk-city"
                     type="text"
                     required
+                    autoComplete="address-level2"
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
                     className="min-h-[44px] w-full rounded-xl border border-[#CDB9A8] bg-[#F1E8DE] px-3.5 text-[14px] text-[#302722] focus:border-[#302722] focus:outline-none"
@@ -366,11 +411,12 @@ export function CheckoutModal({
                     id="chk-postal"
                     type="text"
                     dir="ltr"
+                    autoComplete="postal-code"
                     inputMode="numeric"
                     value={postalCode}
                     onChange={(e) => setPostalCode(e.target.value)}
                     placeholder="1234567890"
-                    className="min-h-[44px] w-full rounded-xl border border-[#CDB9A8] bg-[#F1E8DE] px-3.5 text-left text-[14px] text-[#302722] placeholder:text-[#A99A8B] focus:border-[#302722] focus:outline-none"
+                    className="min-h-[44px] w-full rounded-xl border border-[#CDB9A8] bg-[#F1E8DE] px-3.5 text-left text-[14px] text-[#302722] placeholder:text-[#51463F]/60 focus:border-[#302722] focus:outline-none"
                   />
                 </div>
               </div>
@@ -383,10 +429,11 @@ export function CheckoutModal({
                   id="chk-address"
                   rows={2}
                   required
+                  autoComplete="street-address"
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
                   placeholder="خیابان، کوچه، پلاک، واحد"
-                  className="w-full resize-none rounded-xl border border-[#CDB9A8] bg-[#F1E8DE] px-3.5 py-2.5 text-[14px] text-[#302722] placeholder:text-[#A99A8B] focus:border-[#302722] focus:outline-none"
+                  className="w-full resize-none rounded-xl border border-[#CDB9A8] bg-[#F1E8DE] px-3.5 py-2.5 text-[14px] text-[#302722] placeholder:text-[#51463F]/60 focus:border-[#302722] focus:outline-none"
                 />
               </div>
 
@@ -451,7 +498,7 @@ export function CheckoutModal({
               </div>
 
               {error && (
-                <p role="alert" className="text-[12px] font-medium text-[#302722]">
+                <p ref={errorRef} role="alert" aria-live="assertive" className="rounded-xl border border-[#302722]/25 bg-[#E9DED2] px-3.5 py-2.5 text-[12px] font-medium text-[#302722]">
                   {error}
                 </p>
               )}
@@ -486,7 +533,7 @@ export function CheckoutModal({
           )}
 
           {step === 'submitted' && createdOrder && (
-            <div className="space-y-4 py-2">
+            <div className="space-y-4 py-2 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
               <div className="flex flex-col items-center text-center">
                 <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-[#302722] text-[#F1E8DE]">
                   <CheckCircle2 className="h-6 w-6" strokeWidth={1.5} />
@@ -499,12 +546,27 @@ export function CheckoutModal({
                 </p>
               </div>
 
-              <div className="rounded-xl border border-[#CDB9A8] bg-[#E9DED2]/45 p-4 text-[12px]">
+              <div className="print-receipt rounded-xl border border-[#CDB9A8] bg-[#E9DED2]/45 p-4 text-[12px]">
+                <div className="hidden border-b border-[#DCCABB] pb-3 mb-3 text-center print:block">
+                  <p className="text-[16px] font-semibold">پرند استایل — رسید ثبت سفارش</p>
+                  <p className="mt-0.5 text-[11px]">وضعیت: در انتظار فعال‌سازی درگاه و پرداخت</p>
+                </div>
                 <div className="mb-3 flex items-center justify-between border-b border-[#DCCABB] pb-2">
                   <span className="font-semibold text-[#302722]" dir="ltr">
                     {createdOrder.id}
                   </span>
                   <span className="text-[#51463F]">{createdOrder.createdAtLabel}</span>
+                </div>
+                <div className="mb-2.5 space-y-0.5 border-b border-[#DCCABB] pb-2.5 text-[11px] text-[#51463F]">
+                  <p>
+                    <span className="font-medium text-[#302722]">تحویل‌گیرنده: </span>
+                    {createdOrder.fullName} — <span dir="ltr">{createdOrder.phone}</span>
+                  </p>
+                  <p>
+                    <span className="font-medium text-[#302722]">نشانی: </span>
+                    {createdOrder.city}، {createdOrder.address}
+                    {createdOrder.postalCode ? ` (کد پستی: ${createdOrder.postalCode})` : ''}
+                  </p>
                 </div>
                 <div className="space-y-1.5 border-b border-[#DCCABB] pb-2.5 text-[#51463F]">
                   {createdOrder.items.map((entry, idx) => (
@@ -572,7 +634,7 @@ export function CheckoutModal({
         </div>
 
         {step === 'info' && (
-          <div className="shrink-0 border-t border-[#DCCABB] bg-[#E9DED2]/55 px-5 py-4 sm:px-6">
+          <div className="shrink-0 border-t border-[#DCCABB] bg-[#E9DED2]/55 px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6">
             <button
               type="submit"
               form="checkout-form"

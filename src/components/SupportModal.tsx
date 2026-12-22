@@ -7,6 +7,7 @@ import {
   Send,
   X,
 } from 'lucide-react';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 import type { StoreSettings } from '../types';
 import { sanitizeExternalUrl } from '../lib/safeUrl';
 import { InstagramIcon, TelegramIcon } from './Icons';
@@ -19,6 +20,8 @@ interface SupportModalProps {
 }
 
 export function SupportModal({ isOpen, settings, onClose, onCopy }: SupportModalProps) {
+  const dialogRef = useDialogFocus<HTMLDivElement>(isOpen);
+
   if (!isOpen) return null;
 
   const phoneHref = sanitizeExternalUrl(settings.phoneHref);
@@ -83,7 +86,11 @@ export function SupportModal({ isOpen, settings, onClose, onCopy }: SupportModal
         className="animate-fade-in fixed inset-0 bg-[#302722]/45 backdrop-blur-[2px]"
       />
 
-      <div className="animate-sheet-up relative z-10 flex max-h-[90svh] w-full max-w-[430px] flex-col overflow-hidden rounded-t-3xl bg-[#F1E8DE] p-6 text-[#302722] sm:rounded-2xl">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="animate-sheet-up relative z-10 flex max-h-[90svh] w-full max-w-[430px] flex-col overflow-hidden rounded-t-3xl bg-[#F1E8DE] p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-[#302722] outline-none sm:rounded-2xl"
+      >
         <div className="mb-4 flex shrink-0 items-center justify-between border-b border-[#DCCABB] pb-3.5">
           <div>
             <h2 className="text-[17px] font-semibold">پشتیبانی</h2>

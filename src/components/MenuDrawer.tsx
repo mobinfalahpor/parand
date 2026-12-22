@@ -1,4 +1,5 @@
 import { Heart, MessageCircle, X } from 'lucide-react';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 import type { CategoryId, CategoryItem, InfoModalType } from '../types';
 import { toPersianDigits } from '../utils/format';
 
@@ -27,6 +28,8 @@ export function MenuDrawer({
   onOpenSupport,
   onOpenInfo,
 }: MenuDrawerProps) {
+  const dialogRef = useDialogFocus<HTMLElement>(isOpen);
+
   if (!isOpen) return null;
 
   const infoLinks: { label: string; type: Exclude<InfoModalType, null> }[] = [
@@ -51,7 +54,11 @@ export function MenuDrawer({
         className="animate-fade-in fixed inset-0 bg-[#302722]/45 backdrop-blur-[2px]"
       />
 
-      <aside className="animate-drawer-right relative z-10 flex h-full w-[86%] max-w-[360px] flex-col bg-[#F1E8DE] text-[#302722]">
+      <aside
+        ref={dialogRef}
+        tabIndex={-1}
+        className="animate-drawer-right relative z-10 flex h-full w-[86%] max-w-[360px] flex-col bg-[#F1E8DE] text-[#302722] outline-none"
+      >
         <div className="flex h-14 items-center justify-between border-b border-[#DCCABB] px-5">
           <span className="text-[17px] font-semibold tracking-normal leading-none text-[#302722]">
             پرند استایل
@@ -66,7 +73,7 @@ export function MenuDrawer({
           </button>
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-6 py-6">
+        <nav className="flex-1 overflow-y-auto px-6 py-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           <div className="flex flex-col gap-1 border-b border-[#DCCABB] pb-5">
             <button
               type="button"
@@ -113,7 +120,7 @@ export function MenuDrawer({
           </div>
 
           <div className="border-b border-[#DCCABB] py-5">
-            <p className="mb-2.5 text-[12px] font-medium text-[#A99A8B]">
+            <p className="mb-2.5 text-[12px] font-medium text-[#51463F]">
               دسته‌بندی‌ها
             </p>
             <div className="flex flex-col gap-0.5">
@@ -134,7 +141,7 @@ export function MenuDrawer({
           </div>
 
           <div className="py-5">
-            <p className="mb-2.5 text-[12px] font-medium text-[#A99A8B]">
+            <p className="mb-2.5 text-[12px] font-medium text-[#51463F]">
               اطلاعات بیشتر
             </p>
             <div className="flex flex-col gap-0.5">

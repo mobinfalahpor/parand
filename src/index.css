@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 @theme {
-  /* Exact NOIRÉ Brand Palette */
+  /* Parand Style Brand Palette */
   --color-ivory: #F1E8DE;
   --color-cream: #E9DED2;
   --color-champagne: #DCCABB;
@@ -26,12 +26,27 @@
     color: var(--color-espresso);
     scroll-behavior: smooth;
     -webkit-tap-highlight-color: transparent;
+    overflow-x: clip;
   }
 
   body {
-    overflow-x: hidden;
+    overflow-x: clip;
     background-color: var(--color-ivory);
     color: var(--color-espresso);
+    text-rendering: optimizeLegibility;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    font-family: inherit;
+  }
+
+  button:not(:disabled),
+  a[href] {
+    cursor: pointer;
   }
 }
 
@@ -118,6 +133,23 @@
 
 .animate-sheet-up {
   animation: sheetUp 320ms var(--ease-editorial) both;
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .print-receipt,
+  .print-receipt * {
+    visibility: visible;
+  }
+  .print-receipt {
+    position: fixed;
+    inset: 0;
+    padding: 24px;
+    background: #FFFFFF;
+    color: #000000;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
