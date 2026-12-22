@@ -1,4 +1,4 @@
-export type CategoryId = 'all' | 'dress' | 'blouse' | 'trousers' | 'coat';
+export type CategoryId = string;
 
 export type ProductSize = '۳۶' | '۳۸' | '۴۰' | '۴۲';
 
@@ -6,7 +6,19 @@ export type SortOption = 'newest' | 'price-asc' | 'price-desc';
 
 export type PaymentMethod = 'bank' | 'torobpay' | 'digipay';
 
-export type OrderStatus = 'preparing' | 'shipped' | 'delivered';
+export type PaymentStatus =
+  | 'awaiting_gateway'
+  | 'pending_verification'
+  | 'paid'
+  | 'failed'
+  | 'cancelled';
+
+export type OrderStatus =
+  | 'awaiting_gateway'
+  | 'preparing'
+  | 'shipped'
+  | 'delivered'
+  | 'cancelled';
 
 export type ShippingMethodId = 'tehran' | 'karaj' | 'other' | 'tipax';
 
@@ -22,8 +34,9 @@ export type InfoModalType =
   | null;
 
 export interface CategoryItem {
-  id: Exclude<CategoryId, 'all'>;
+  id: string;
   title: string;
+  sortOrder?: number;
 }
 
 export interface ProductColorOption {
@@ -41,10 +54,12 @@ export interface ProductGalleryItem {
 
 export interface Product {
   id: string;
+  slug?: string;
   name: string;
-  category: Exclude<CategoryId, 'all'>;
+  category: string;
   categoryLabel: string;
   price: number;
+  compareAtPrice?: number;
   image: string;
   gallery?: ProductGalleryItem[];
   imageFocusClass?: string;
@@ -52,10 +67,14 @@ export interface Product {
   colors?: ProductColorOption[];
   lengthInfo: string;
   fitInfo: string;
+  fabric?: string;
+  features?: string[];
+  exchangeNote?: string;
   description: string;
   sizes: ProductSize[];
-  stock: Record<ProductSize, number>;
+  stock: Record<string, number>;
   available: boolean;
+  sortOrder?: number;
 }
 
 export interface HeroSlide {
@@ -74,29 +93,21 @@ export interface CartItem {
   quantity: number;
 }
 
-export interface SavedAddress {
-  id: string;
-  label: string;
-  fullName: string;
-  phone: string;
-  city: string;
-  shippingZone: ShippingMethodId;
-  address: string;
-  postalCode: string;
-}
-
 export interface OrderRecord {
   id: string;
-  createdAt: string;
+  idempotencyKey: string;
+  createdAtLabel: string;
   fullName: string;
   phone: string;
   city: string;
   address: string;
-  postalCode: string;
+  postalCode?: string;
   shippingZone: ShippingMethodId;
   shippingLabel: string;
   shippingCost: number;
   paymentMethod: PaymentMethod;
+  paymentStatus: PaymentStatus;
+  gatewayRef?: string;
   subtotal: number;
   discountCode?: string;
   discountAmount: number;
@@ -128,11 +139,39 @@ export interface RestockAlert {
   productName: string;
   size: ProductSize;
   contact: string;
-  createdAt: string;
+  status: 'new' | 'notified';
+  createdAtLabel?: string;
 }
 
-export interface UserAccount {
-  phone: string;
-  fullName: string;
-  isLoggedIn: boolean;
+export interface StoreFeatureFlags {
+  showColorFilter: boolean;
+  showSortBar: boolean;
+  showCategorySection: boolean;
+  showSearchButton: boolean;
+  showWishlist: boolean;
+  showFloatingSupport: boolean;
+  showBenefitsSection: boolean;
+  showNewsletter: boolean;
+  showSimilarProducts: boolean;
+}
+
+export interface StoreSettings {
+  phoneDisplay?: string;
+  phoneHref?: string;
+  supportHours: string;
+  email?: string;
+  whatsapp?: string;
+  whatsappUrl?: string;
+  telegram?: string;
+  telegramUrl?: string;
+  instagram?: string;
+  instagramUrl?: string;
+  eitaa?: string;
+  eitaaUrl?: string;
+  bale?: string;
+  baleUrl?: string;
+  pinterestUrl?: string;
+  exchangePolicy: string;
+  aboutText?: string;
+  featureFlags?: Partial<StoreFeatureFlags>;
 }

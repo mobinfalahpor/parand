@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Check, MessageCircle } from 'lucide-react';
-import type { InfoModalType } from '../types';
+import type { InfoModalType, StoreSettings } from '../types';
+import { sanitizeExternalUrl } from '../lib/safeUrl';
 import parandLogo from '../assets/parand-logo.png';
 import {
   DigiPayBadgeIcon,
@@ -12,18 +13,18 @@ import {
 } from './Icons';
 
 interface FooterProps {
+  settings: StoreSettings;
+  showNewsletter?: boolean;
   onOpenInfo: (type: Exclude<InfoModalType, null>) => void;
   onOpenSupport: () => void;
-  onOpenAccount: () => void;
-  onOpenAdmin: () => void;
   onShowToast: (message: string) => void;
 }
 
 export function Footer({
+  settings,
+  showNewsletter = true,
   onOpenInfo,
   onOpenSupport,
-  onOpenAccount,
-  onOpenAdmin,
   onShowToast,
 }: FooterProps) {
   const [email, setEmail] = useState('');
@@ -40,7 +41,7 @@ export function Footer({
     setError(null);
     setSubscribed(true);
     setEmail('');
-    onShowToast('ایمیل شما در خبرنامه ثبت شد.');
+    onShowToast('ایمیل شما برای اطلاع از مدل‌های جدید ثبت شد.');
   };
 
   const links: { label: string; type: Exclude<InfoModalType, null> }[] = [
@@ -50,9 +51,26 @@ export function Footer({
     { label: 'تماس با ما', type: 'contact' },
   ];
 
-  const handleSocialClick = (network: string) => {
-    onShowToast(`صفحه پرند استایل در ${network}: @parand.style`);
-  };
+  const socialItems = [
+    {
+      id: 'instagram',
+      label: 'اینستاگرام پرند استایل',
+      url: sanitizeExternalUrl(settings.instagramUrl),
+      icon: InstagramIcon,
+    },
+    {
+      id: 'telegram',
+      label: 'تلگرام پرند استایل',
+      url: sanitizeExternalUrl(settings.telegramUrl),
+      icon: TelegramIcon,
+    },
+    {
+      id: 'pinterest',
+      label: 'پینترست پرند استایل',
+      url: sanitizeExternalUrl(settings.pinterestUrl),
+      icon: PinterestIcon,
+    },
+  ].filter((item): item is typeof item & { url: string } => Boolean(item.url));
 
   return (
     <footer className="border-t border-[#DCCABB] bg-[#F1E8DE]">
@@ -64,7 +82,7 @@ export function Footer({
             className="h-auto w-[148px] select-none object-contain sm:w-[172px]"
           />
 
-          {/* Subtle support trigger (not pinned on screen) */}
+          {/* Subtle support trigger */}
           <button
             type="button"
             onClick={onOpenSupport}
@@ -75,57 +93,59 @@ export function Footer({
           </button>
 
           {/* Newsletter */}
-          <div className="mt-7 w-full max-w-md">
-            <label
-              htmlFor="newsletter-email"
-              className="mb-3 block text-[13px] font-medium text-[#302722]"
-            >
-              اطلاع از مدل‌های جدید
-            </label>
-            {subscribed ? (
-              <div className="flex min-h-[48px] items-center justify-center gap-2 rounded-full border border-[#CDB9A8] bg-[#E9DED2] px-5 py-3 text-[13px] text-[#302722]">
-                <Check className="h-4 w-4 shrink-0" strokeWidth={1.6} />
-                <span>ایمیل شما ثبت شد.</span>
-              </div>
-            ) : (
-              <form
-                onSubmit={handleSubmit}
-                noValidate
-                className="flex flex-col gap-2.5 sm:flex-row sm:items-stretch"
+          {showNewsletter && (
+            <div className="mt-7 w-full max-w-md">
+              <label
+                htmlFor="newsletter-email"
+                className="mb-3 block text-[13px] font-medium text-[#302722]"
               >
-                <input
-                  id="newsletter-email"
-                  type="email"
-                  inputMode="email"
-                  dir="ltr"
-                  value={email}
-                  onChange={(e) => {
-                    setEmail(e.target.value);
-                    if (error) setError(null);
-                  }}
-                  placeholder="name@example.com"
-                  aria-invalid={Boolean(error)}
-                  className="min-h-[48px] flex-1 rounded-full border border-[#CDB9A8] bg-[#E9DED2]/50 px-5 text-center text-[14px] text-[#302722] placeholder:text-[#A99A8B] focus:border-[#302722] focus:bg-[#F1E8DE] focus:outline-none sm:text-left"
-                />
-                <button
-                  type="submit"
-                  className="min-h-[48px] whitespace-nowrap shrink-0 rounded-full bg-[#302722] px-7 text-[14px] font-medium text-[#F1E8DE] transition-colors duration-200 hover:bg-[#51463F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#302722] focus-visible:ring-offset-2 focus-visible:ring-offset-[#F1E8DE]"
+                اطلاع از مدل‌های جدید
+              </label>
+              {subscribed ? (
+                <div className="flex min-h-[48px] items-center justify-center gap-2 rounded-full border border-[#CDB9A8] bg-[#E9DED2] px-5 py-3 text-[13px] text-[#302722]">
+                  <Check className="h-4 w-4 shrink-0" strokeWidth={1.6} />
+                  <span>ایمیل شما ثبت شد.</span>
+                </div>
+              ) : (
+                <form
+                  onSubmit={handleSubmit}
+                  noValidate
+                  className="flex flex-col gap-2.5 sm:flex-row sm:items-stretch"
                 >
-                  عضویت
-                </button>
-              </form>
-            )}
-            {error && (
-              <p role="alert" className="mt-2 text-[12px] text-[#51463F]">
-                {error}
-              </p>
-            )}
-          </div>
+                  <input
+                    id="newsletter-email"
+                    type="email"
+                    inputMode="email"
+                    dir="ltr"
+                    value={email}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      if (error) setError(null);
+                    }}
+                    placeholder="name@example.com"
+                    aria-invalid={Boolean(error)}
+                    className="min-h-[48px] flex-1 rounded-full border border-[#CDB9A8] bg-[#E9DED2]/50 px-5 text-center text-[14px] text-[#302722] placeholder:text-[#A99A8B] focus:border-[#302722] focus:bg-[#F1E8DE] focus:outline-none sm:text-left"
+                  />
+                  <button
+                    type="submit"
+                    className="min-h-[48px] whitespace-nowrap shrink-0 rounded-full bg-[#302722] px-7 text-[14px] font-medium text-[#F1E8DE] transition-colors duration-200 hover:bg-[#51463F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#302722] focus-visible:ring-offset-2 focus-visible:ring-offset-[#F1E8DE]"
+                  >
+                    عضویت
+                  </button>
+                </form>
+              )}
+              {error && (
+                <p role="alert" className="mt-2 text-[12px] text-[#51463F]">
+                  {error}
+                </p>
+              )}
+            </div>
+          )}
 
-          {/* Demo Trust Badges */}
+          {/* Trust & payment gateway readiness */}
           <div className="mt-9 w-full max-w-lg">
             <p className="mb-3 text-[12px] text-[#51463F]">
-              نمادهای اعتماد و پرداخت (نسخه آزمایشی)
+              نماد اعتماد و روش‌های پرداخت (در انتظار فعال‌سازی نهایی)
             </p>
             <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
               <button
@@ -135,8 +155,8 @@ export function Footer({
               >
                 <EnamadBadgeIcon className="h-8 w-8 text-[#302722]" />
                 <span className="mt-2 text-[12px] font-semibold text-[#302722]">اینماد</span>
-                <span className="mt-0.5 text-[10px] text-[#51463F]" dir="ltr">
-                  eNAMAD · Demo
+                <span className="mt-0.5 text-[10px] text-[#51463F]">
+                  در انتظار مجوز
                 </span>
               </button>
 
@@ -147,8 +167,8 @@ export function Footer({
               >
                 <TorobPayBadgeIcon className="h-8 w-8 text-[#302722]" />
                 <span className="mt-2 text-[12px] font-semibold text-[#302722]">ترب‌پی</span>
-                <span className="mt-0.5 text-[10px] text-[#51463F]" dir="ltr">
-                  TorobPay · Demo
+                <span className="mt-0.5 text-[10px] text-[#51463F]">
+                  در انتظار اتصال
                 </span>
               </button>
 
@@ -159,42 +179,35 @@ export function Footer({
               >
                 <DigiPayBadgeIcon className="h-8 w-8 text-[#302722]" />
                 <span className="mt-2 text-[12px] font-semibold text-[#302722]">دیجی‌پی</span>
-                <span className="mt-0.5 text-[10px] text-[#51463F]" dir="ltr">
-                  DigiPay · Demo
+                <span className="mt-0.5 text-[10px] text-[#51463F]">
+                  در انتظار اتصال
                 </span>
               </button>
             </div>
           </div>
 
-          {/* Social Icons */}
-          <div className="mt-8 flex items-center justify-center gap-3">
-            <button
-              type="button"
-              onClick={() => handleSocialClick('اینستاگرام')}
-              aria-label="اینستاگرام پرند استایل"
-              className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#DCCABB] text-[#302722] transition-colors hover:border-[#302722] hover:bg-[#E9DED2]"
-            >
-              <InstagramIcon />
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSocialClick('تلگرام')}
-              aria-label="تلگرام پرند استایل"
-              className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#DCCABB] text-[#302722] transition-colors hover:border-[#302722] hover:bg-[#E9DED2]"
-            >
-              <TelegramIcon />
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSocialClick('پینترست')}
-              aria-label="پینترست پرند استایل"
-              className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#DCCABB] text-[#302722] transition-colors hover:border-[#302722] hover:bg-[#E9DED2]"
-            >
-              <PinterestIcon />
-            </button>
-          </div>
+          {/* Real Social Links (only shown once configured in central settings) */}
+          {socialItems.length > 0 && (
+            <div className="mt-8 flex items-center justify-center gap-3">
+              {socialItems.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <a
+                    key={item.id}
+                    href={item.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={item.label}
+                    className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#DCCABB] text-[#302722] transition-colors hover:border-[#302722] hover:bg-[#E9DED2]"
+                  >
+                    <Icon />
+                  </a>
+                );
+              })}
+            </div>
+          )}
 
-          {/* Navigation Links */}
+          {/* Public Navigation Links ONLY — no admin or login links */}
           <nav
             aria-label="لینک‌های فوتر"
             className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-3 border-t border-[#DCCABB] pt-7 text-[13px] text-[#51463F] sm:gap-x-7 sm:text-[14px]"
@@ -209,20 +222,6 @@ export function Footer({
                 {link.label}
               </button>
             ))}
-            <button
-              type="button"
-              onClick={onOpenAccount}
-              className="whitespace-nowrap shrink-0 transition-colors hover:text-[#302722]"
-            >
-              پیگیری سفارش
-            </button>
-            <button
-              type="button"
-              onClick={onOpenAdmin}
-              className="whitespace-nowrap shrink-0 transition-colors hover:text-[#302722]"
-            >
-              پنل مدیریت
-            </button>
           </nav>
 
           <p className="mt-6 text-[12px] text-[#A99A8B]">© ۱۴۰۵ پرند استایل</p>

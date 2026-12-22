@@ -1,55 +1,73 @@
-import { Copy, MessageCircle, MessageSquare, PhoneCall, Send, X } from 'lucide-react';
+import {
+  Copy,
+  ExternalLink,
+  MessageCircle,
+  MessageSquare,
+  PhoneCall,
+  Send,
+  X,
+} from 'lucide-react';
+import type { StoreSettings } from '../types';
+import { sanitizeExternalUrl } from '../lib/safeUrl';
 import { InstagramIcon, TelegramIcon } from './Icons';
 
 interface SupportModalProps {
   isOpen: boolean;
+  settings: StoreSettings;
   onClose: () => void;
   onCopy: (label: string, value: string) => void;
 }
 
-const SUPPORT_PHONE_DISPLAY = '021-88000000';
-const SUPPORT_PHONE_HREF = 'tel:02188000000';
-
-export function SupportModal({ isOpen, onClose, onCopy }: SupportModalProps) {
+export function SupportModal({ isOpen, settings, onClose, onCopy }: SupportModalProps) {
   if (!isOpen) return null;
+
+  const phoneHref = sanitizeExternalUrl(settings.phoneHref);
+  const phoneDisplay = settings.phoneDisplay?.trim() || '';
 
   const channels = [
     {
       id: 'whatsapp',
       title: 'واتساپ',
-      value: '09120000000',
+      value: settings.whatsapp?.trim() || '',
+      url: sanitizeExternalUrl(settings.whatsappUrl),
       icon: MessageCircle,
-      note: 'پاسخگویی سریع درباره سایز و سفارش',
+      note: 'پاسخگویی درباره سایز و سفارش',
     },
     {
       id: 'telegram',
       title: 'تلگرام',
-      value: '@parand_support',
+      value: settings.telegram?.trim() || '',
+      url: sanitizeExternalUrl(settings.telegramUrl),
       icon: TelegramIcon,
       note: 'پیگیری ارسال و کد رهگیری',
     },
     {
       id: 'instagram',
       title: 'اینستاگرام',
-      value: '@parand.style',
+      value: settings.instagram?.trim() || '',
+      url: sanitizeExternalUrl(settings.instagramUrl),
       icon: InstagramIcon,
       note: 'دایرکت برای مشاوره و مدل‌ها',
     },
     {
       id: 'eitaa',
       title: 'ایتا',
-      value: '@parand_support',
+      value: settings.eitaa?.trim() || '',
+      url: sanitizeExternalUrl(settings.eitaaUrl),
       icon: Send,
       note: 'پاسخگویی در پیام‌رسان ایتا',
     },
     {
       id: 'bale',
       title: 'بله',
-      value: '@parand_support',
+      value: settings.bale?.trim() || '',
+      url: sanitizeExternalUrl(settings.baleUrl),
       icon: MessageSquare,
       note: 'پاسخگویی در پیام‌رسان بله',
     },
-  ];
+  ].filter((ch) => ch.value || ch.url);
+
+  const hasAnyChannel = Boolean((phoneDisplay && phoneHref) || channels.length > 0);
 
   return (
     <div
@@ -70,7 +88,7 @@ export function SupportModal({ isOpen, onClose, onCopy }: SupportModalProps) {
           <div>
             <h2 className="text-[17px] font-semibold">پشتیبانی</h2>
             <p className="mt-0.5 text-[12px] text-[#51463F]">
-              شنبه تا پنج‌شنبه، ۱۰ تا ۱۹
+              {settings.supportHours}
             </p>
           </div>
           <button
@@ -84,79 +102,117 @@ export function SupportModal({ isOpen, onClose, onCopy }: SupportModalProps) {
         </div>
 
         <div className="space-y-2.5 overflow-y-auto pb-1">
-          {/* Direct Phone Call */}
-          <div className="flex items-stretch gap-2">
-            <a
-              href={SUPPORT_PHONE_HREF}
-              className="flex flex-1 items-center justify-between gap-3 rounded-xl border border-[#302722] bg-[#302722] px-4 py-3 text-right text-[#F1E8DE] transition-colors hover:bg-[#51463F]"
-            >
-              <div className="flex min-w-0 items-center gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F1E8DE]/15 text-[#F1E8DE]">
-                  <PhoneCall className="h-[18px] w-[18px]" strokeWidth={1.45} />
-                </span>
-                <div className="min-w-0">
-                  <p className="text-[13px] font-semibold">تماس تلفنی پشتیبانی</p>
-                  <p className="truncate text-[11px] text-[#E9DED2]/85">
-                    تماس مستقیم · پاسخگویی سریع
+          {!hasAnyChannel ? (
+            <div className="rounded-xl border border-[#DCCABB] bg-[#E9DED2]/55 px-4 py-8 text-center text-[13px] leading-relaxed text-[#51463F]">
+              اطلاعات تماس و لینک‌های پیام‌رسان در حال تکمیل هستند.
+            </div>
+          ) : (
+            <>
+              {phoneDisplay && phoneHref && (
+                <div className="flex items-stretch gap-2">
+                  <a
+                    href={phoneHref}
+                    className="flex flex-1 items-center justify-between gap-3 rounded-xl border border-[#302722] bg-[#302722] px-4 py-3 text-right text-[#F1E8DE] transition-colors hover:bg-[#51463F]"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F1E8DE]/15 text-[#F1E8DE]">
+                        <PhoneCall className="h-[18px] w-[18px]" strokeWidth={1.45} />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-[13px] font-semibold">تماس تلفنی پشتیبانی</p>
+                        <p className="truncate text-[11px] text-[#E9DED2]/85">
+                          تماس مستقیم
+                        </p>
+                      </div>
+                    </div>
+                    <span
+                      className="tabular-persian shrink-0 text-[13px] font-semibold tracking-normal"
+                      dir="ltr"
+                    >
+                      {phoneDisplay}
+                    </span>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => onCopy('شماره پشتیبانی', phoneDisplay)}
+                    aria-label="کپی شماره تلفن پشتیبانی"
+                    className="inline-flex w-11 shrink-0 items-center justify-center rounded-xl border border-[#CDB9A8] bg-[#E9DED2]/70 text-[#302722] transition-colors hover:border-[#302722] hover:bg-[#E9DED2]"
+                  >
+                    <Copy className="h-4 w-4" strokeWidth={1.4} />
+                  </button>
+                </div>
+              )}
+
+              {channels.length > 0 && (
+                <>
+                  <p className="pt-1 text-[11px] font-medium text-[#51463F]">
+                    شبکه‌های اجتماعی و پیام‌رسان‌ها
                   </p>
-                </div>
-              </div>
-              <span
-                className="tabular-persian shrink-0 text-[13px] font-semibold tracking-normal"
-                dir="ltr"
-              >
-                {SUPPORT_PHONE_DISPLAY}
-              </span>
-            </a>
-            <button
-              type="button"
-              onClick={() => onCopy('شماره پشتیبانی', SUPPORT_PHONE_DISPLAY)}
-              aria-label="کپی شماره تلفن پشتیبانی"
-              className="inline-flex w-11 shrink-0 items-center justify-center rounded-xl border border-[#CDB9A8] bg-[#E9DED2]/70 text-[#302722] transition-colors hover:border-[#302722] hover:bg-[#E9DED2]"
-            >
-              <Copy className="h-4 w-4" strokeWidth={1.4} />
-            </button>
-          </div>
-
-          <p className="pt-1 text-[11px] font-medium text-[#51463F]">
-            پیام در شبکه‌های اجتماعی و پیام‌رسان‌ها
-          </p>
-
-          {channels.map((ch) => {
-            const Icon = ch.icon;
-            return (
-              <button
-                key={ch.id}
-                type="button"
-                onClick={() => onCopy(ch.title, ch.value)}
-                className="flex w-full items-center justify-between gap-3 rounded-xl border border-[#DCCABB] bg-[#E9DED2]/55 px-4 py-2.5 text-right transition-colors hover:border-[#302722] hover:bg-[#E9DED2]"
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#CDB9A8] bg-[#F1E8DE] text-[#302722]">
-                    <Icon className="h-[17px] w-[17px]" />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-[13px] font-semibold text-[#302722]">
-                      {ch.title}
-                    </p>
-                    <p className="truncate text-[11px] text-[#51463F]">{ch.note}</p>
-                  </div>
-                </div>
-                <span
-                  className="inline-flex shrink-0 items-center gap-1.5 text-[12px] text-[#51463F]"
-                  dir="ltr"
-                >
-                  <span>{ch.value}</span>
-                  <Copy className="h-3.5 w-3.5" strokeWidth={1.4} />
-                </span>
-              </button>
-            );
-          })}
+                  {channels.map((ch) => {
+                    const Icon = ch.icon;
+                    if (ch.url) {
+                      return (
+                        <a
+                          key={ch.id}
+                          href={ch.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex w-full items-center justify-between gap-3 rounded-xl border border-[#DCCABB] bg-[#E9DED2]/55 px-4 py-2.5 text-right transition-colors hover:border-[#302722] hover:bg-[#E9DED2]"
+                        >
+                          <div className="flex min-w-0 items-center gap-3">
+                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#CDB9A8] bg-[#F1E8DE] text-[#302722]">
+                              <Icon className="h-[17px] w-[17px]" />
+                            </span>
+                            <div className="min-w-0">
+                              <p className="text-[13px] font-semibold text-[#302722]">
+                                {ch.title}
+                              </p>
+                              <p className="truncate text-[11px] text-[#51463F]">{ch.note}</p>
+                            </div>
+                          </div>
+                          <span
+                            className="inline-flex shrink-0 items-center gap-1.5 text-[12px] text-[#51463F]"
+                            dir="ltr"
+                          >
+                            {ch.value && <span>{ch.value}</span>}
+                            <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.4} />
+                          </span>
+                        </a>
+                      );
+                    }
+                    return (
+                      <button
+                        key={ch.id}
+                        type="button"
+                        onClick={() => onCopy(ch.title, ch.value)}
+                        className="flex w-full items-center justify-between gap-3 rounded-xl border border-[#DCCABB] bg-[#E9DED2]/55 px-4 py-2.5 text-right transition-colors hover:border-[#302722] hover:bg-[#E9DED2]"
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#CDB9A8] bg-[#F1E8DE] text-[#302722]">
+                            <Icon className="h-[17px] w-[17px]" />
+                          </span>
+                          <div className="min-w-0">
+                            <p className="text-[13px] font-semibold text-[#302722]">
+                              {ch.title}
+                            </p>
+                            <p className="truncate text-[11px] text-[#51463F]">{ch.note}</p>
+                          </div>
+                        </div>
+                        <span
+                          className="inline-flex shrink-0 items-center gap-1.5 text-[12px] text-[#51463F]"
+                          dir="ltr"
+                        >
+                          <span>{ch.value}</span>
+                          <Copy className="h-3.5 w-3.5" strokeWidth={1.4} />
+                        </span>
+                      </button>
+                    );
+                  })}
+                </>
+              )}
+            </>
+          )}
         </div>
-
-        <p className="mt-3 shrink-0 text-center text-[11px] text-[#A99A8B]">
-          شماره‌ها و آی‌دی‌های بالا نمونه آزمایشی هستند.
-        </p>
       </div>
     </div>
   );

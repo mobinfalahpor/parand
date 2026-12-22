@@ -5,6 +5,7 @@ import { toPersianDigits } from '../utils/format';
 interface HeaderProps {
   cartCount: number;
   wishlistCount: number;
+  showSearch?: boolean;
   onOpenMenu: () => void;
   onOpenSearch: () => void;
   onOpenCart: () => void;
@@ -14,6 +15,7 @@ interface HeaderProps {
 export function Header({
   cartCount,
   wishlistCount,
+  showSearch = true,
   onOpenMenu,
   onOpenSearch,
   onOpenCart,
@@ -68,14 +70,16 @@ export function Header({
 
         {/* Left side (RTL end): Search & Shopping Bag */}
         <div className="flex flex-1 items-center justify-end gap-0.5 sm:gap-1">
-          <button
-            type="button"
-            onClick={onOpenSearch}
-            aria-label="جستجو در محصولات"
-            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-[#302722] transition-colors duration-200 hover:bg-[#E9DED2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#302722]"
-          >
-            <Search className="h-[20px] w-[20px]" strokeWidth={1.35} />
-          </button>
+          {showSearch && (
+            <button
+              type="button"
+              onClick={onOpenSearch}
+              aria-label="جستجو در محصولات"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-[#302722] transition-colors duration-200 hover:bg-[#E9DED2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#302722]"
+            >
+              <Search className="h-[20px] w-[20px]" strokeWidth={1.35} />
+            </button>
+          )}
 
           <button
             type="button"

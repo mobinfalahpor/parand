@@ -7,6 +7,7 @@ import { CategoryIcon } from './Icons';
 interface ProductCardProps {
   product: Product;
   isWishlisted: boolean;
+  showWishlist?: boolean;
   onToggleWishlist: (productId: string) => void;
   onSelect: (product: Product) => void;
 }
@@ -14,6 +15,7 @@ interface ProductCardProps {
 export function ProductCard({
   product,
   isWishlisted,
+  showWishlist = true,
   onToggleWishlist,
   onSelect,
 }: ProductCardProps) {
@@ -24,6 +26,9 @@ export function ProductCard({
   );
   const isOutOfStock = !product.available || totalStock === 0;
   const isLowStock = !isOutOfStock && totalStock <= 2;
+  const hasDiscount =
+    typeof product.compareAtPrice === 'number' &&
+    product.compareAtPrice > product.price;
 
   return (
     <article className="group flex flex-col">
@@ -44,6 +49,7 @@ export function ProductCard({
               src={product.image}
               alt={`${product.name} — ${product.colorName}`}
               loading="lazy"
+              decoding="async"
               referrerPolicy="no-referrer"
               onError={() => setImgError(true)}
               className={`h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03] ${
@@ -59,26 +65,28 @@ export function ProductCard({
           </div>
         )}
 
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onToggleWishlist(product.id);
-          }}
-          aria-pressed={isWishlisted}
-          aria-label={
-            isWishlisted
-              ? `حذف ${product.name} از علاقه‌مندی‌ها`
-              : `افزودن ${product.name} به علاقه‌مندی‌ها`
-          }
-          className="absolute left-2 top-2 z-10 inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#F1E8DE]/85 text-[#302722] backdrop-blur-sm transition-[background-color,transform] duration-200 hover:bg-[#F1E8DE] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#302722] sm:left-3 sm:top-3"
-        >
-          <Heart
-            className="h-[18px] w-[18px] transition-colors duration-200"
-            strokeWidth={1.4}
-            fill={isWishlisted ? '#302722' : 'none'}
-          />
-        </button>
+        {showWishlist && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleWishlist(product.id);
+            }}
+            aria-pressed={isWishlisted}
+            aria-label={
+              isWishlisted
+                ? `حذف ${product.name} از علاقه‌مندی‌ها`
+                : `افزودن ${product.name} به علاقه‌مندی‌ها`
+            }
+            className="absolute left-2 top-2 z-10 inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#F1E8DE]/85 text-[#302722] backdrop-blur-sm transition-[background-color,transform] duration-200 hover:bg-[#F1E8DE] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#302722] sm:left-3 sm:top-3"
+          >
+            <Heart
+              className="h-[18px] w-[18px] transition-colors duration-200"
+              strokeWidth={1.4}
+              fill={isWishlisted ? '#302722' : 'none'}
+            />
+          </button>
+        )}
       </div>
 
       <button
@@ -121,9 +129,16 @@ export function ProductCard({
             )}
           </p>
         </div>
-        <p className="tabular-persian mt-1.5 text-[14px] font-semibold text-[#302722] sm:text-[15px]">
-          {isOutOfStock ? 'ناموجود' : formatToman(product.price)}
-        </p>
+        <div className="mt-1.5 flex flex-wrap items-baseline gap-2">
+          <p className="tabular-persian text-[14px] font-semibold text-[#302722] sm:text-[15px]">
+            {isOutOfStock ? 'ناموجود' : formatToman(product.price)}
+          </p>
+          {!isOutOfStock && hasDiscount && (
+            <p className="tabular-persian text-[12px] text-[#A99A8B] line-through">
+              {formatToman(product.compareAtPrice!)}
+            </p>
+          )}
+        </div>
       </button>
     </article>
   );

@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Minus, Plus, ShoppingBag, Tag, Trash2, X } from 'lucide-react';
+import { Loader2, Minus, Plus, ShoppingBag, Tag, Trash2, X } from 'lucide-react';
 import { FREE_SHIPPING_THRESHOLD, SHIPPING_COST } from '../data/catalog';
+import { lookupDiscountCode } from '../lib/storeRepo';
 import type { CartItem, DiscountCode, Product, ProductSize } from '../types';
 import { formatToman, toPersianDigits } from '../utils/format';
 
@@ -8,7 +9,6 @@ interface CartDrawerProps {
   isOpen: boolean;
   items: CartItem[];
   products: Product[];
-  discountCodes: DiscountCode[];
   appliedCode: DiscountCode | null;
   onApplyCode: (code: DiscountCode | null) => void;
   onClose: () => void;
@@ -23,7 +23,6 @@ export function CartDrawer({
   isOpen,
   items,
   products,
-  discountCodes,
   appliedCode,
   onApplyCode,
   onClose,
@@ -35,6 +34,7 @@ export function CartDrawer({
 }: CartDrawerProps) {
   const [codeInput, setCodeInput] = useState('');
   const [codeError, setCodeError] = useState<string | null>(null);
+  const [validatingCode, setValidatingCode] = useState(false);
 
   if (!isOpen) return null;
 
@@ -67,17 +67,42 @@ export function CartDrawer({
     Math.round((afterDiscount / FREE_SHIPPING_THRESHOLD) * 100)
   );
 
-  const handleApplyCode = (e: React.FormEvent) => {
+  const handleApplyCode = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleaned = codeInput.trim().toUpperCase();
-    const found = discountCodes.find((d) => d.active && d.code.toUpperCase() === cleaned);
-    if (!found) {
-      setCodeError('کد تخفیف نامعتبر یا غیرفعال است.');
-      return;
-    }
+    if (!cleaned) return;
+    setValidatingCode(true);
     setCodeError(null);
-    setCodeInput('');
-    onApplyCode(found);
+    try {
+      // Optional backend format validation check
+      let normalized = cleaned;
+      try {
+        const res = await fetch('/api/discounts/validate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code: cleaned }),
+        });
+        if (res.ok) {
+          const data = (await res.json()) as { code?: string };
+          if (data.code) normalized = data.code;
+        } else if (res.status === 400) {
+          setCodeError('فرمت کد تخفیف نامعتبر است.');
+          return;
+        }
+      } catch {
+        // Fallback directly to Firestore exact-ID lookup on static hosting
+      }
+
+      const found = await lookupDiscountCode(normalized);
+      if (!found) {
+        setCodeError('کد تخفیف نامعتبر یا غیرفعال است.');
+        return;
+      }
+      setCodeInput('');
+      onApplyCode(found);
+    } finally {
+      setValidatingCode(false);
+    }
   };
 
   return (
@@ -229,7 +254,7 @@ export function CartDrawer({
 
         {detailedItems.length > 0 && (
           <div className="border-t border-[#DCCABB] bg-[#E9DED2]/55 px-5 py-4">
-            {/* Discount Code */}
+            {/* Discount Code — validated against central DB */}
             <div className="mb-3.5">
               {appliedCode ? (
                 <div className="flex items-center justify-between rounded-xl border border-[#CDB9A8] bg-[#F1E8DE] px-3.5 py-2 text-[12px]">
@@ -255,14 +280,15 @@ export function CartDrawer({
                       setCodeInput(e.target.value);
                       if (codeError) setCodeError(null);
                     }}
-                    placeholder="کد تخفیف (مثلاً PARAND10)"
+                    placeholder="کد تخفیف"
                     className="min-h-[40px] flex-1 rounded-full border border-[#CDB9A8] bg-[#F1E8DE] px-4 text-left text-[12px] text-[#302722] placeholder:text-right placeholder:text-[#A99A8B] focus:border-[#302722] focus:outline-none"
                   />
                   <button
                     type="submit"
-                    className="min-h-[40px] whitespace-nowrap shrink-0 rounded-full border border-[#302722] px-4 text-[12px] font-medium text-[#302722] transition-colors hover:bg-[#302722] hover:text-[#F1E8DE]"
+                    disabled={validatingCode}
+                    className="inline-flex min-h-[40px] min-w-[68px] items-center justify-center whitespace-nowrap shrink-0 rounded-full border border-[#302722] px-4 text-[12px] font-medium text-[#302722] transition-colors hover:bg-[#302722] hover:text-[#F1E8DE] disabled:opacity-60"
                   >
-                    اعمال
+                    {validatingCode ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'اعمال'}
                   </button>
                 </form>
               )}
@@ -293,7 +319,7 @@ export function CartDrawer({
                 <span className="tabular-persian">{formatToman(total)}</span>
               </div>
               <p className="tabular-persian text-[11px] text-[#51463F]">
-                یا ۴ قسط ماهانه {formatToman(installment)} با ترب‌پی / دیجی‌پی
+                یا ۴ قسط ماهانه {formatToman(installment)} پس از فعال‌سازی درگاه‌های اعتباری
               </p>
             </div>
 
@@ -305,7 +331,7 @@ export function CartDrawer({
               }}
               className="mt-3.5 min-h-[48px] w-full rounded-full bg-[#302722] text-[14px] font-medium text-[#F1E8DE] transition-colors hover:bg-[#51463F] active:scale-[0.99]"
             >
-              ادامه و پرداخت
+              ادامه ثبت سفارش
             </button>
 
             <button

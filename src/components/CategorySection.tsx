@@ -1,13 +1,14 @@
-import { CATEGORIES } from '../data/catalog';
-import type { CategoryId } from '../types';
+import type { CategoryId, CategoryItem } from '../types';
 import { CategoryIcon } from './Icons';
 
 interface CategorySectionProps {
+  categories: CategoryItem[];
   selectedCategory: CategoryId;
   onSelectCategory: (category: CategoryId) => void;
 }
 
 export function CategorySection({
+  categories,
   selectedCategory,
   onSelectCategory,
 }: CategorySectionProps) {
@@ -38,7 +39,7 @@ export function CategorySection({
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 lg:gap-6">
-        {CATEGORIES.map((cat) => {
+        {categories.map((cat) => {
           const isActive = selectedCategory === cat.id;
           return (
             <button

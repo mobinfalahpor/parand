@@ -15,8 +15,8 @@ export function BrandBenefits({ onOpenSizeGuide }: BrandBenefitsProps) {
     },
     {
       id: 'payment',
-      title: 'پرداخت امن',
-      desc: 'نقدی، ترب‌پی و دیجی‌پی',
+      title: 'ثبت سفارش آنلاین',
+      desc: 'در انتظار اتصال درگاه',
       icon: ShieldCheck,
       action: null,
     },

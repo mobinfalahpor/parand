@@ -1,0 +1,209 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "Catalog garment item displayed in the Parand Style storefront.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "slug": { "type": "string", "minLength": 1, "maxLength": 120, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "categoryLabel": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "price": { "type": "number" },
+        "compareAtPrice": { "type": "number" },
+        "image": { "type": "string", "minLength": 1, "maxLength": 350000 },
+        "gallery": { "type": "array" },
+        "imageFocusClass": { "type": "string", "maxLength": 120 },
+        "colorName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "colors": { "type": "array" },
+        "lengthInfo": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "fitInfo": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "fabric": { "type": "string", "maxLength": 120 },
+        "features": { "type": "array" },
+        "exchangeNote": { "type": "string", "maxLength": 300 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 1500 },
+        "sizes": { "type": "array" },
+        "stock": { "type": "object" },
+        "available": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "name",
+        "category",
+        "categoryLabel",
+        "price",
+        "image",
+        "colorName",
+        "lengthInfo",
+        "fitInfo",
+        "description",
+        "sizes",
+        "stock",
+        "available",
+        "updatedAt"
+      ]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Product category shown in navigation and filters.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "sortOrder": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "sortOrder", "updatedAt"]
+    },
+    "DiscountCode": {
+      "title": "DiscountCode",
+      "description": "Discount coupon stored by uppercase code ID.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[A-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["percent", "fixed"] },
+        "value": { "type": "number" },
+        "active": { "type": "boolean" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "type", "value", "active", "label", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer order containing contact and delivery details (admin read only).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 6, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "idempotencyKey": { "type": "string", "minLength": 6, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAtLabel": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "phone": { "type": "string", "minLength": 8, "maxLength": 24 },
+        "city": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "address": { "type": "string", "minLength": 5, "maxLength": 500 },
+        "postalCode": { "type": "string", "maxLength": 20 },
+        "shippingZone": { "type": "string", "enum": ["tehran", "karaj", "other", "tipax"] },
+        "shippingLabel": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "shippingCost": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["bank", "torobpay", "digipay"] },
+        "paymentStatus": { "type": "string", "enum": ["awaiting_gateway", "pending_verification", "paid", "failed", "cancelled"] },
+        "gatewayRef": { "type": "string", "maxLength": 120 },
+        "subtotal": { "type": "number" },
+        "discountCode": { "type": "string", "maxLength": 40 },
+        "discountAmount": { "type": "number" },
+        "total": { "type": "number" },
+        "status": { "type": "string", "enum": ["awaiting_gateway", "preparing", "shipped", "delivered", "cancelled"] },
+        "trackingCode": { "type": "string", "minLength": 4, "maxLength": 64 },
+        "items": { "type": "array" }
+      },
+      "required": [
+        "id",
+        "idempotencyKey",
+        "createdAtLabel",
+        "createdAt",
+        "fullName",
+        "phone",
+        "city",
+        "address",
+        "shippingZone",
+        "shippingLabel",
+        "shippingCost",
+        "paymentMethod",
+        "paymentStatus",
+        "subtotal",
+        "discountAmount",
+        "total",
+        "status",
+        "trackingCode",
+        "items"
+      ]
+    },
+    "RestockAlert": {
+      "title": "RestockAlert",
+      "description": "Back-in-stock notification request (admin read only).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 4, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "productName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "size": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "contact": { "type": "string", "minLength": 5, "maxLength": 120 },
+        "status": { "type": "string", "enum": ["new", "notified"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "productId", "productName", "size", "contact", "status", "createdAt"]
+    },
+    "StoreSettings": {
+      "title": "StoreSettings",
+      "description": "Public contact, social link, and store policy settings managed centrally by admin.",
+      "type": "object",
+      "properties": {
+        "phoneDisplay": { "type": "string", "maxLength": 32 },
+        "phoneHref": { "type": "string", "maxLength": 48 },
+        "supportHours": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 120 },
+        "whatsapp": { "type": "string", "maxLength": 64 },
+        "whatsappUrl": { "type": "string", "maxLength": 240 },
+        "telegram": { "type": "string", "maxLength": 64 },
+        "telegramUrl": { "type": "string", "maxLength": 240 },
+        "instagram": { "type": "string", "maxLength": 64 },
+        "instagramUrl": { "type": "string", "maxLength": 240 },
+        "eitaa": { "type": "string", "maxLength": 64 },
+        "eitaaUrl": { "type": "string", "maxLength": 240 },
+        "bale": { "type": "string", "maxLength": 64 },
+        "baleUrl": { "type": "string", "maxLength": 240 },
+        "pinterestUrl": { "type": "string", "maxLength": 240 },
+        "exchangePolicy": { "type": "string", "maxLength": 600 },
+        "aboutText": { "type": "string", "maxLength": 1000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["supportHours", "exchangePolicy", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Registry entry granting admin privileges to a verified Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["admin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin UID allowlist for database-level RBAC."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Public storefront product catalog; writable only by verified admins."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Public storefront categories; writable only by verified admins."
+    },
+    "/discounts/{codeId}": {
+      "schema": { "$ref": "#/entities/DiscountCode" },
+      "description": "Discount coupons; exact active code lookup allowed, listing and mutation restricted to admins."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer orders containing PII; create-only from checkout with awaiting_gateway lock, read/update/delete admin only."
+    },
+    "/restockAlerts/{alertId}": {
+      "schema": { "$ref": "#/entities/RestockAlert" },
+      "description": "Back-in-stock requests containing PII; create-only from product view, read/update/delete admin only."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/StoreSettings" },
+      "description": "Public store settings (contact info, social links, exchange policy) stored at /settings/store; writable only by admins."
+    }
+  }
+}

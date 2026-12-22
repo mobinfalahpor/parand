@@ -4,6 +4,8 @@ import type {
   HeroSlide,
   Product,
   ShippingMethodId,
+  StoreFeatureFlags,
+  StoreSettings,
 } from '../types';
 import heroSilk from '../assets/images/hero_silk_ivory_1797880655151.jpg';
 import editorialLinen from '../assets/images/editorial_linen_sand_1797880655483.jpg';
@@ -116,10 +118,10 @@ export const HERO_SLIDES: HeroSlide[] = [
 ];
 
 export const CATEGORIES: CategoryItem[] = [
-  { id: 'dress', title: 'پیراهن' },
-  { id: 'blouse', title: 'بلوز و شومیز' },
-  { id: 'trousers', title: 'شلوار' },
-  { id: 'coat', title: 'کت و مانتو' },
+  { id: 'dress', title: 'پیراهن', sortOrder: 0 },
+  { id: 'blouse', title: 'بلوز و شومیز', sortOrder: 1 },
+  { id: 'trousers', title: 'شلوار', sortOrder: 2 },
+  { id: 'coat', title: 'کت و مانتو', sortOrder: 3 },
 ];
 
 export const SHIPPING_ZONES: {
@@ -158,9 +160,45 @@ export const INITIAL_DISCOUNT_CODES: DiscountCode[] = [
   },
 ];
 
+export const DEFAULT_FEATURE_FLAGS: StoreFeatureFlags = {
+  showColorFilter: false,
+  showSortBar: true,
+  showCategorySection: true,
+  showSearchButton: true,
+  showWishlist: true,
+  showFloatingSupport: true,
+  showBenefitsSection: true,
+  showNewsletter: true,
+  showSimilarProducts: true,
+};
+
+export const DEFAULT_STORE_SETTINGS: StoreSettings = {
+  phoneDisplay: '',
+  phoneHref: '',
+  supportHours: 'شنبه تا پنج‌شنبه، ۱۰ تا ۱۹',
+  email: '',
+  whatsapp: '',
+  whatsappUrl: '',
+  telegram: '',
+  telegramUrl: '',
+  instagram: '',
+  instagramUrl: '',
+  eitaa: '',
+  eitaaUrl: '',
+  bale: '',
+  baleUrl: '',
+  pinterestUrl: '',
+  exchangePolicy:
+    'تا ۷ روز پس از دریافت سفارش، در صورت عدم استفاده و حفظ تگ اصلی، امکان تعویض سایز یا مرجوعی وجود دارد.',
+  aboutText:
+    'پرند استایل فروشگاه آنلاین پوشاک زنانه در تهران است. مجموعه شامل پیراهن، بلوز و شومیز، شلوار، کت و مانتو با سایزبندی ۳۶ تا ۴۲ است.',
+  featureFlags: DEFAULT_FEATURE_FLAGS,
+};
+
 export const INITIAL_PRODUCTS: Product[] = [
   {
     id: 'p-dress-ava',
+    slug: 'midi-dress-ava',
     name: 'پیراهن میدی آوا',
     category: 'dress',
     categoryLabel: 'پیراهن',
@@ -179,6 +217,8 @@ export const INITIAL_PRODUCTS: Product[] = [
     ],
     lengthInfo: '۱۲۲ سانتی‌متر',
     fitInfo: 'آزاد',
+    fabric: 'کرپ ساتن مات',
+    features: ['یقه هلالی', 'زیپ مخفی پشت', 'بدون آستین', 'شست‌وشو با خشکشویی'],
     description: 'پیراهن بدون آستین با یقه هلالی و قد میدی. شست‌وشو با خشکشویی.',
     sizes: ['۳۶', '۳۸', '۴۰', '۴۲'],
     stock: { '۳۶': 2, '۳۸': 5, '۴۰': 0, '۴۲': 3 },
@@ -186,6 +226,7 @@ export const INITIAL_PRODUCTS: Product[] = [
   },
   {
     id: 'p-coat-noura',
+    slug: 'long-coat-noura',
     name: 'مانتو بلند نورا',
     category: 'coat',
     categoryLabel: 'کت و مانتو',
@@ -204,6 +245,8 @@ export const INITIAL_PRODUCTS: Product[] = [
     ],
     lengthInfo: '۱۲۵ سانتی‌متر',
     fitInfo: 'استاندارد',
+    fabric: 'گاباردین کتی',
+    features: ['یقه انگلیسی', 'کمربند هم‌رنگ', 'دو جیب دردار جلو', 'آستردار'],
     description: 'مانتو بلند تک‌ردیف دکمه، یقه انگلیسی، همراه با کمربند هم‌رنگ و دو جیب دردار در جلو.',
     sizes: ['۳۶', '۳۸', '۴۰', '۴۲'],
     stock: { '۳۶': 1, '۳۸': 4, '۴۰': 2, '۴۲': 0 },
@@ -211,6 +254,7 @@ export const INITIAL_PRODUCTS: Product[] = [
   },
   {
     id: 'p-blouse-sepideh',
+    slug: 'hidden-button-blouse-sepideh',
     name: 'شومیز دکمه‌مخفی سپیده',
     category: 'blouse',
     categoryLabel: 'بلوز و شومیز',
@@ -229,6 +273,8 @@ export const INITIAL_PRODUCTS: Product[] = [
     ],
     lengthInfo: '۶۸ سانتی‌متر',
     fitInfo: 'استاندارد',
+    fabric: 'پوپلیـن پنبه‌ای',
+    features: ['نوار دکمه مخفی', 'یقه کلاسیک', 'مچ دکمه‌دار', 'شست‌وشو با آب سرد'],
     description: 'شومیز آستین‌بلند با یقه کلاسیک، نوار دکمه مخفی و مچ دکمه‌دار. قابل شست‌وشو با آب سرد.',
     sizes: ['۳۶', '۳۸', '۴۰', '۴۲'],
     stock: { '۳۶': 4, '۳۸': 6, '۴۰': 3, '۴۲': 2 },
@@ -236,6 +282,7 @@ export const INITIAL_PRODUCTS: Product[] = [
   },
   {
     id: 'p-trousers-shen',
+    slug: 'pleated-trousers-shen',
     name: 'شلوار پلیسه شن',
     category: 'trousers',
     categoryLabel: 'شلوار',
@@ -254,6 +301,8 @@ export const INITIAL_PRODUCTS: Product[] = [
     ],
     lengthInfo: '۱۰۸ سانتی‌متر',
     fitInfo: 'دمپاگشاد فاق‌بلند',
+    fabric: 'کرپ مازراتی',
+    features: ['پیلی جلو', 'دو جیب کناری', 'پل کمربند', 'زیپ و قزن مخفی'],
     description: 'شلوار با پیلی در جلو، پل کمربند، دو جیب کناری و زیپ و قزن مخفی.',
     sizes: ['۳۶', '۳۸', '۴۰', '۴۲'],
     stock: { '۳۶': 3, '۳۸': 4, '۴۰': 1, '۴۲': 2 },
@@ -261,6 +310,7 @@ export const INITIAL_PRODUCTS: Product[] = [
   },
   {
     id: 'p-dress-baran',
+    slug: 'long-sleeve-dress-baran',
     name: 'پیراهن آستین‌بلند باران',
     category: 'dress',
     categoryLabel: 'پیراهن',
@@ -279,6 +329,8 @@ export const INITIAL_PRODUCTS: Product[] = [
     ],
     lengthInfo: '۱۲۶ سانتی‌متر',
     fitInfo: 'کمری دراپه‌دار',
+    fabric: 'کرپ ویسکوز',
+    features: ['برش دراپه کمر', 'یقه گرد', 'سرآستین دکمه‌دار', 'زیپ مخفی پشت'],
     description: 'پیراهن یقه گرد آستین‌بلند با برش دراپه در قسمت کمر، زیپ مخفی پشت و سرآستین دکمه‌دار.',
     sizes: ['۳۶', '۳۸', '۴۰', '۴۲'],
     stock: { '۳۶': 2, '۳۸': 3, '۴۰': 4, '۴۲': 1 },
@@ -286,6 +338,7 @@ export const INITIAL_PRODUCTS: Product[] = [
   },
   {
     id: 'p-blazer-nazanin',
+    slug: 'single-breasted-blazer-nazanin',
     name: 'کت تک‌بند نازنین',
     category: 'coat',
     categoryLabel: 'کت و مانتو',
@@ -304,6 +357,8 @@ export const INITIAL_PRODUCTS: Product[] = [
     ],
     lengthInfo: '۷۴ سانتی‌متر',
     fitInfo: 'جذب متعادل',
+    fabric: 'کتی فاستونی سبک',
+    features: ['تک‌ردیف دو دکمه', 'یقه بلیزر', 'دو جیب دردار', 'جیب سینه'],
     description: 'کت تک‌ردیف دو دکمه، یقه بلیزر، دو جیب دردار در پایین و جیب روی سینه.',
     sizes: ['۳۶', '۳۸', '۴۰', '۴۲'],
     stock: { '۳۶': 0, '۳۸': 2, '۴۰': 3, '۴۲': 1 },
@@ -311,6 +366,7 @@ export const INITIAL_PRODUCTS: Product[] = [
   },
   {
     id: 'p-blouse-bahar',
+    slug: 'tie-neck-blouse-bahar',
     name: 'بلوز کراواتی بهار',
     category: 'blouse',
     categoryLabel: 'بلوز و شومیز',
@@ -329,6 +385,8 @@ export const INITIAL_PRODUCTS: Product[] = [
     ],
     lengthInfo: '۶۶ سانتی‌متر',
     fitInfo: 'آزاد',
+    fabric: 'ساتن ابریشمی مات',
+    features: ['بند گره‌خور یقه', 'سرآستین پهن', 'لبه پایین هلالی'],
     description: 'بلوز آستین‌بلند با بند گره‌خور روی یقه، سرآستین پهن و لبه پایین هلالی.',
     sizes: ['۳۶', '۳۸', '۴۰', '۴۲'],
     stock: { '۳۶': 5, '۳۸': 3, '۴۰': 2, '۴۲': 0 },
@@ -336,6 +394,7 @@ export const INITIAL_PRODUCTS: Product[] = [
   },
   {
     id: 'p-trousers-raha',
+    slug: 'straight-trousers-raha',
     name: 'شلوار راسته رها',
     category: 'trousers',
     categoryLabel: 'شلوار',
@@ -354,6 +413,8 @@ export const INITIAL_PRODUCTS: Product[] = [
     ],
     lengthInfo: '۱۰۴ سانتی‌متر',
     fitInfo: 'راسته فاق‌بلند',
+    fabric: 'کرپ دیور کشی',
+    features: ['خط اتوی جلو', 'پل کمربند', 'قزن مخفی', 'مناسب اداری و روزمره'],
     description: 'شلوار راسته با خط اتوی جلو، پل کمربند و قزن مخفی. مناسب استفاده روزمره و اداری.',
     sizes: ['۳۶', '۳۸', '۴۰', '۴۲'],
     stock: { '۳۶': 4, '۳۸': 4, '۴۰': 4, '۴۲': 3 },
@@ -361,6 +422,7 @@ export const INITIAL_PRODUCTS: Product[] = [
   },
   {
     id: 'p-manteau-mahsa',
+    slug: 'trench-manteau-mahsa',
     name: 'مانتو ترنچ مهسا',
     category: 'coat',
     categoryLabel: 'کت و مانتو',
@@ -379,6 +441,8 @@ export const INITIAL_PRODUCTS: Product[] = [
     ],
     lengthInfo: '۱۲۰ سانتی‌متر',
     fitInfo: 'آزاد کمربنددار',
+    fabric: 'کتان گاباردین',
+    features: ['جلوباز', 'یقه برگردان پهن', 'کمربند سگک‌دار', 'بند مچ آستین'],
     description: 'مانتو جلوباز با یقه برگردان پهن، کمربند سگک‌دار و بند روی مچ آستین.',
     sizes: ['۳۶', '۳۸', '۴۰', '۴۲'],
     stock: { '۳۶': 2, '۳۸': 1, '۴۰': 3, '۴۲': 2 },
@@ -386,6 +450,7 @@ export const INITIAL_PRODUCTS: Product[] = [
   },
   {
     id: 'p-shirt-saba',
+    slug: 'classic-shirt-saba',
     name: 'شومیز کلاسیک صبا',
     category: 'blouse',
     categoryLabel: 'بلوز و شومیز',
@@ -404,6 +469,8 @@ export const INITIAL_PRODUCTS: Product[] = [
     ],
     lengthInfo: '۷۱ سانتی‌متر',
     fitInfo: 'آزاد',
+    fabric: 'لنین پنبه‌ای',
+    features: ['یقه تیز کلاسیک', 'دکمه‌دار', 'سرآستین بلند'],
     description: 'شومیز دکمه‌دار کلاسیک با یقه تیز، سرآستین بلند و قد مناسب پوشیدن روی شلوار.',
     sizes: ['۳۶', '۳۸', '۴۰', '۴۲'],
     stock: { '۳۶': 3, '۳۸': 5, '۴۰': 2, '۴۲': 4 },
@@ -411,6 +478,7 @@ export const INITIAL_PRODUCTS: Product[] = [
   },
   {
     id: 'p-dress-laleh',
+    slug: 'midi-dress-laleh',
     name: 'پیراهن میدی لاله',
     category: 'dress',
     categoryLabel: 'پیراهن',
@@ -430,6 +498,8 @@ export const INITIAL_PRODUCTS: Product[] = [
     ],
     lengthInfo: '۱۱۸ سانتی‌متر',
     fitInfo: 'استاندارد',
+    fabric: 'کرپ مات',
+    features: ['بند پهن', 'یقه گرد باز', 'قد میدی'],
     description: 'پیراهن بندپهن با یقه گرد باز و قد میدی. قابل ست شدن با کت یا شومیز زیر کار.',
     sizes: ['۳۶', '۳۸', '۴۰', '۴۲'],
     stock: { '۳۶': 0, '۳۸': 0, '۴۰': 0, '۴۲': 0 },
@@ -437,6 +507,7 @@ export const INITIAL_PRODUCTS: Product[] = [
   },
   {
     id: 'p-trousers-darya',
+    slug: 'high-waist-trousers-darya',
     name: 'شلوار فاق‌بلند دریا',
     category: 'trousers',
     categoryLabel: 'شلوار',
@@ -456,6 +527,8 @@ export const INITIAL_PRODUCTS: Product[] = [
     ],
     lengthInfo: '۱۰۷ سانتی‌متر',
     fitInfo: 'گشاد پیلی‌دار',
+    fabric: 'کرپ لخت',
+    features: ['کمر پهن', 'پیلی دوقلو', 'دو جیب کناری'],
     description: 'شلوار کمر پهن با پیلی دوقلو، مناسب استفاده روزانه.',
     sizes: ['۳۶', '۳۸', '۴۰', '۴۲'],
     stock: { '۳۶': 2, '۳۸': 3, '۴۰': 1, '۴۲': 3 },

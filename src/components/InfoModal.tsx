@@ -1,13 +1,15 @@
 import { X } from 'lucide-react';
 import { SIZE_GUIDE_ROWS } from '../data/catalog';
-import type { InfoModalType } from '../types';
+import { sanitizeExternalUrl } from '../lib/safeUrl';
+import type { InfoModalType, StoreSettings } from '../types';
 
 interface InfoModalProps {
   type: InfoModalType;
+  settings: StoreSettings;
   onClose: () => void;
 }
 
-export function InfoModal({ type, onClose }: InfoModalProps) {
+export function InfoModal({ type, settings, onClose }: InfoModalProps) {
   if (!type) return null;
 
   const titles: Record<Exclude<InfoModalType, null>, string> = {
@@ -16,10 +18,14 @@ export function InfoModal({ type, onClose }: InfoModalProps) {
     faq: 'سوالات متداول',
     terms: 'قوانین و مقررات',
     contact: 'تماس با ما',
-    'badge-enamad': 'نماد اعتماد الکترونیکی (آزمایشی)',
-    'badge-torobpay': 'ترب‌پی — TorobPay (آزمایشی)',
-    'badge-digipay': 'دیجی‌پی — DigiPay (آزمایشی)',
+    'badge-enamad': 'نماد اعتماد الکترونیکی',
+    'badge-torobpay': 'ترب‌پی — TorobPay',
+    'badge-digipay': 'دیجی‌پی — DigiPay',
   };
+
+  const phoneHref = sanitizeExternalUrl(settings.phoneHref);
+  const instagramUrl = sanitizeExternalUrl(settings.instagramUrl);
+  const telegramUrl = sanitizeExternalUrl(settings.telegramUrl);
 
   return (
     <div
@@ -82,11 +88,9 @@ export function InfoModal({ type, onClose }: InfoModalProps) {
 
         {type === 'about' && (
           <div className="space-y-4 text-[14px] leading-8 text-[#51463F]">
+            <p>{settings.aboutText || 'پرند استایل فروشگاه آنلاین پوشاک زنانه در تهران است.'}</p>
             <p>
-              <strong className="font-semibold text-[#302722]">پرند استایل</strong> فروشگاه آنلاین پوشاک زنانه در تهران است. مجموعه شامل پیراهن، بلوز و شومیز، شلوار، کت و مانتو با سایزبندی ۳۶ تا ۴۲ است.
-            </p>
-            <p>
-              ارسال سفارش‌ها برای تهران و سراسر کشور انجام می‌شود و امکان پرداخت نقدی و اقساطی در نسخه نهایی فراهم خواهد شد.
+              ارسال سفارش‌ها برای تهران و سراسر کشور انجام می‌شود.
             </p>
           </div>
         )}
@@ -100,15 +104,15 @@ export function InfoModal({ type, onClose }: InfoModalProps) {
               </p>
             </div>
             <div className="py-3.5">
-              <h3 className="font-medium text-[#302722]">امکان تعویض سایز وجود دارد؟</h3>
+              <h3 className="font-medium text-[#302722]">شرایط تعویض سایز و مرجوعی چیست؟</h3>
               <p className="mt-1.5 text-[13px] leading-relaxed text-[#51463F]">
-                بله، تا ۷ روز پس از دریافت سفارش، در صورت عدم استفاده و حفظ تگ اصلی، امکان تعویض سایز وجود دارد.
+                {settings.exchangePolicy}
               </p>
             </div>
             <div className="py-3.5 last:pb-0">
-              <h3 className="font-medium text-[#302722]">روش‌های پرداخت کدامند؟</h3>
+              <h3 className="font-medium text-[#302722]">وضعیت درگاه پرداخت آنلاین چگونه است؟</h3>
               <p className="mt-1.5 text-[13px] leading-relaxed text-[#51463F]">
-                پرداخت اینترنتی بانکی، پرداخت ۴ قسطه با ترب‌پی و پرداخت اعتباری ۴ قسطه با دیجی‌پی. (در حال حاضر به‌صورت آزمایشی فعال است.)
+                اتصال نهایی به درگاه بانکی، ترب‌پی و دیجی‌پی در حال راه‌اندازی است. تا زمان فعال‌سازی، ثبت سفارش با وضعیت «در انتظار پرداخت» انجام می‌شود و مبلغی کسر نخواهد شد.
               </p>
             </div>
           </div>
@@ -117,10 +121,11 @@ export function InfoModal({ type, onClose }: InfoModalProps) {
         {type === 'terms' && (
           <div className="space-y-3 text-[14px] leading-7 text-[#51463F]">
             <p>
-              ثبت سفارش پس از تکمیل اطلاعات ارسال و تایید پرداخت انجام و کد پیگیری ارائه می‌شود.
+              ثبت نهایی سفارش پس از تأیید موجودی و نتیجه پرداخت توسط سرور انجام و کد پیگیری ارائه می‌شود.
             </p>
+            <p>{settings.exchangePolicy}</p>
             <p>
-              اطلاعات تماس شما تنها برای هماهنگی ارسال سفارش و اطلاع‌رسانی مدل‌های جدید (در صورت عضویت در خبرنامه) استفاده خواهد شد.
+              اطلاعات تماس شما صرفاً برای هماهنگی ارسال سفارش استفاده می‌شود و در دسترس سایر کاربران قرار نمی‌گیرد.
             </p>
           </div>
         )}
@@ -131,21 +136,59 @@ export function InfoModal({ type, onClose }: InfoModalProps) {
               برای پیگیری سفارش یا مشاوره سایز می‌توانید از راه‌های زیر با پرند استایل در ارتباط باشید:
             </p>
             <div className="space-y-2 rounded-xl border border-[#DCCABB] bg-[#E9DED2]/50 p-4 text-[13px]">
-              <p>
-                <span className="text-[#A99A8B]">ایمیل: </span>
-                <span dir="ltr" className="font-medium text-[#302722]">
-                  hello@parand-style.ir
-                </span>
-              </p>
-              <p>
-                <span className="text-[#A99A8B]">اینستاگرام: </span>
-                <span dir="ltr" className="font-medium text-[#302722]">
-                  @parand.style
-                </span>
-              </p>
+              {settings.phoneDisplay && (
+                <p>
+                  <span className="text-[#A99A8B]">تلفن: </span>
+                  {phoneHref ? (
+                    <a href={phoneHref} dir="ltr" className="font-medium text-[#302722] underline underline-offset-4">
+                      {settings.phoneDisplay}
+                    </a>
+                  ) : (
+                    <span dir="ltr" className="font-medium text-[#302722]">
+                      {settings.phoneDisplay}
+                    </span>
+                  )}
+                </p>
+              )}
+              {settings.email && (
+                <p>
+                  <span className="text-[#A99A8B]">ایمیل: </span>
+                  <a href={`mailto:${settings.email}`} dir="ltr" className="font-medium text-[#302722] underline underline-offset-4">
+                    {settings.email}
+                  </a>
+                </p>
+              )}
+              {settings.instagram && (
+                <p>
+                  <span className="text-[#A99A8B]">اینستاگرام: </span>
+                  {instagramUrl ? (
+                    <a href={instagramUrl} target="_blank" rel="noopener noreferrer" dir="ltr" className="font-medium text-[#302722] underline underline-offset-4">
+                      {settings.instagram}
+                    </a>
+                  ) : (
+                    <span dir="ltr" className="font-medium text-[#302722]">
+                      {settings.instagram}
+                    </span>
+                  )}
+                </p>
+              )}
+              {settings.telegram && (
+                <p>
+                  <span className="text-[#A99A8B]">تلگرام: </span>
+                  {telegramUrl ? (
+                    <a href={telegramUrl} target="_blank" rel="noopener noreferrer" dir="ltr" className="font-medium text-[#302722] underline underline-offset-4">
+                      {settings.telegram}
+                    </a>
+                  ) : (
+                    <span dir="ltr" className="font-medium text-[#302722]">
+                      {settings.telegram}
+                    </span>
+                  )}
+                </p>
+              )}
               <p>
                 <span className="text-[#A99A8B]">ساعت پاسخگویی: </span>
-                <span className="text-[#302722]">شنبه تا پنج‌شنبه، ۱۰ الی ۱۹</span>
+                <span className="text-[#302722]">{settings.supportHours}</span>
               </p>
             </div>
           </div>
@@ -154,10 +197,10 @@ export function InfoModal({ type, onClose }: InfoModalProps) {
         {type === 'badge-enamad' && (
           <div className="space-y-3 text-[14px] leading-7 text-[#51463F]">
             <p>
-              این جایگاه برای <strong className="font-semibold text-[#302722]">نماد اعتماد الکترونیکی (اینماد)</strong> در نظر گرفته شده و در حال حاضر به‌صورت فرضی و آزمایشی نمایش داده می‌شود.
+              این جایگاه برای <strong className="font-semibold text-[#302722]">نماد اعتماد الکترونیکی (اینماد)</strong> در نظر گرفته شده است و هنوز مجوز رسمی به آن متصل نشده است.
             </p>
             <p className="rounded-xl border border-[#DCCABB] bg-[#E9DED2]/50 p-3.5 text-[12px]">
-              پس از دریافت کد رسمی اینماد، تصویر و لینک تاییدیه در همین بخش جایگزین می‌شود.
+              پس از دریافت کد رسمی اینماد، تصویر و لینک تأییدیه در این بخش قرار می‌گیرد.
             </p>
           </div>
         )}
@@ -165,10 +208,7 @@ export function InfoModal({ type, onClose }: InfoModalProps) {
         {type === 'badge-torobpay' && (
           <div className="space-y-3 text-[14px] leading-7 text-[#51463F]">
             <p>
-              جایگاه نمایش <strong className="font-semibold text-[#302722]">ترب‌پی (TorobPay)</strong> برای خرید اعتباری و ۴ قسطه. این نماد در نسخه پیش‌نمایش آزمایشی است.
-            </p>
-            <p className="rounded-xl border border-[#DCCABB] bg-[#E9DED2]/50 p-3.5 text-[12px]">
-              درگاه پرداخت آزمایشی ترب‌پی داخل فرآیند تکمیل خرید در سبد خرید قابل تست است.
+              درگاه پرداخت اعتباری ۴ قسطه <strong className="font-semibold text-[#302722]">ترب‌پی (TorobPay)</strong> در انتظار اتصال پذیرنده رسمی است.
             </p>
           </div>
         )}
@@ -176,10 +216,7 @@ export function InfoModal({ type, onClose }: InfoModalProps) {
         {type === 'badge-digipay' && (
           <div className="space-y-3 text-[14px] leading-7 text-[#51463F]">
             <p>
-              جایگاه نمایش <strong className="font-semibold text-[#302722]">دیجی‌پی (DigiPay)</strong> برای خرید اعتباری و ۴ قسطه. این نماد در نسخه پیش‌نمایش آزمایشی است.
-            </p>
-            <p className="rounded-xl border border-[#DCCABB] bg-[#E9DED2]/50 p-3.5 text-[12px]">
-              درگاه پرداخت آزمایشی دیجی‌پی داخل فرآیند تکمیل خرید در سبد خرید قابل تست است.
+              درگاه پرداخت اعتباری ۴ قسطه <strong className="font-semibold text-[#302722]">دیجی‌پی (DigiPay)</strong> در انتظار اتصال پذیرنده رسمی است.
             </p>
           </div>
         )}

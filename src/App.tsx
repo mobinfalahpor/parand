@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MessageCircle, X } from 'lucide-react';
-import { AccountModal } from './components/AccountModal';
-import { AdminModal } from './components/AdminModal';
+import { AdminConsole, type AdminBootstrapInfo } from './components/AdminConsole';
 import { BrandBenefits } from './components/BrandBenefits';
 import { CartDrawer } from './components/CartDrawer';
 import { CategorySection } from './components/CategorySection';
@@ -18,36 +17,42 @@ import { SupportModal } from './components/SupportModal';
 import {
   CATEGORIES,
   COLLECTION_TITLE,
+  DEFAULT_FEATURE_FLAGS,
+  DEFAULT_STORE_SETTINGS,
   HERO_BANNER_IMAGE,
-  INITIAL_DISCOUNT_CODES,
   INITIAL_PRODUCTS,
 } from './data/catalog';
+import { testConnection } from './lib/firebase';
+import {
+  fetchPublicCategories,
+  fetchPublicProducts,
+  fetchStoreSettings,
+  submitRestockAlert,
+} from './lib/storeRepo';
 import type {
   CartItem,
   CategoryId,
+  CategoryItem,
   DiscountCode,
   InfoModalType,
   OrderRecord,
-  OrderStatus,
   Product,
   ProductSize,
-  RestockAlert,
-  SavedAddress,
   SortOption,
-  UserAccount,
+  StoreSettings,
 } from './types';
 import { toPersianDigits } from './utils/format';
 
 const STORAGE_KEYS = {
-  products: 'parand_products_v8',
   wishlist: 'noire_wishlist_v1',
   cart: 'parand_cart_v2',
-  orders: 'parand_orders_v1',
-  discounts: 'parand_discounts_v1',
-  account: 'parand_account_v1',
-  addresses: 'parand_addresses_v1',
-  alerts: 'parand_alerts_v1',
 } as const;
+
+const DEFAULT_SEO = {
+  title: 'پرند استایل | فروشگاه پوشاک زنانه',
+  description:
+    'فروشگاه اینترنتی پوشاک زنانه پرند استایل — مشاهده کالکشن جدید پیراهن، بلوز، شومیز، شلوار، کت و مانتو.',
+};
 
 function readStoredJson<T>(key: string, fallback: T): T {
   try {
@@ -67,25 +72,40 @@ function saveStoredJson(key: string, value: unknown) {
   }
 }
 
+function setMetaTag(selector: string, attribute: 'content', value: string) {
+  const el = document.querySelector(selector);
+  if (el) el.setAttribute(attribute, value);
+}
+
+function extractCandidateAdminSlug(): string | null {
+  const pathSegments = window.location.pathname
+    .split('/')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const last = pathSegments[pathSegments.length - 1];
+  if (last && last !== 'index.html' && !last.includes('.')) {
+    return last;
+  }
+  const hash = window.location.hash;
+  if (hash.startsWith('#/')) {
+    const seg = hash.slice(2).split(/[/?#]/)[0]?.trim();
+    if (seg) return seg;
+  }
+  return null;
+}
+
 export default function App() {
-  const [products, setProducts] = useState<Product[]>(() =>
-    readStoredJson<Product[]>(STORAGE_KEYS.products, INITIAL_PRODUCTS)
-  );
-  const [orders, setOrders] = useState<OrderRecord[]>(() =>
-    readStoredJson<OrderRecord[]>(STORAGE_KEYS.orders, [])
-  );
-  const [discountCodes, setDiscountCodes] = useState<DiscountCode[]>(() =>
-    readStoredJson<DiscountCode[]>(STORAGE_KEYS.discounts, INITIAL_DISCOUNT_CODES)
-  );
-  const [account, setAccount] = useState<UserAccount | null>(() =>
-    readStoredJson<UserAccount | null>(STORAGE_KEYS.account, null)
-  );
-  const [addresses, setAddresses] = useState<SavedAddress[]>(() =>
-    readStoredJson<SavedAddress[]>(STORAGE_KEYS.addresses, [])
-  );
-  const [restockAlerts, setRestockAlerts] = useState<RestockAlert[]>(() =>
-    readStoredJson<RestockAlert[]>(STORAGE_KEYS.alerts, [])
-  );
+  // Secret server-verified admin route check (slug is NOT stored in client bundle)
+  const [adminRoute, setAdminRoute] = useState<{
+    checked: boolean;
+    slug: string | null;
+    bootstrap: AdminBootstrapInfo | null;
+  }>({ checked: false, slug: null, bootstrap: null });
+
+  const [products, setProducts] = useState<Product[]>(INITIAL_PRODUCTS);
+  const [categories, setCategories] = useState<CategoryItem[]>(CATEGORIES);
+  const [settings, setSettings] = useState<StoreSettings>(DEFAULT_STORE_SETTINGS);
+
   const [wishlistIds, setWishlistIds] = useState<string[]>(() =>
     readStoredJson<string[]>(STORAGE_KEYS.wishlist, [])
   );
@@ -94,16 +114,35 @@ export default function App() {
   );
 
   const [selectedCategory, setSelectedCategory] = useState<CategoryId>('all');
+  const [selectedColor, setSelectedColor] = useState<string>('all');
   const [sortBy, setSortBy] = useState<SortOption>('newest');
   const [wishlistOnly, setWishlistOnly] = useState(false);
+
+  const flags = useMemo(
+    () => ({
+      ...DEFAULT_FEATURE_FLAGS,
+      ...(settings.featureFlags ?? {}),
+    }),
+    [settings.featureFlags]
+  );
+
+  useEffect(() => {
+    if (!flags.showColorFilter && selectedColor !== 'all') {
+      setSelectedColor('all');
+    }
+  }, [flags.showColorFilter, selectedColor]);
+
+  useEffect(() => {
+    if (!flags.showWishlist && wishlistOnly) {
+      setWishlistOnly(false);
+    }
+  }, [flags.showWishlist, wishlistOnly]);
   const [appliedCode, setAppliedCode] = useState<DiscountCode | null>(null);
 
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
-  const [isAccountOpen, setIsAccountOpen] = useState(false);
-  const [isAdminOpen, setIsAdminOpen] = useState(false);
   const [isSupportOpen, setIsSupportOpen] = useState(false);
   const [showFloatingSupport, setShowFloatingSupport] = useState(false);
   const [floatingSupportDismissed, setFloatingSupportDismissed] = useState(false);
@@ -112,35 +151,145 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
-  // Persist state in localStorage
-  useEffect(() => saveStoredJson(STORAGE_KEYS.products, products), [products]);
-  useEffect(() => saveStoredJson(STORAGE_KEYS.orders, orders), [orders]);
-  useEffect(() => saveStoredJson(STORAGE_KEYS.discounts, discountCodes), [discountCodes]);
-  useEffect(() => saveStoredJson(STORAGE_KEYS.account, account), [account]);
-  useEffect(() => saveStoredJson(STORAGE_KEYS.addresses, addresses), [addresses]);
-  useEffect(() => saveStoredJson(STORAGE_KEYS.alerts, restockAlerts), [restockAlerts]);
+  // Check if current URL matches secret admin route via backend
+  useEffect(() => {
+    const candidate = extractCandidateAdminSlug();
+    if (!candidate) {
+      setAdminRoute({ checked: true, slug: null, bootstrap: null });
+      return;
+    }
+    let cancelled = false;
+    fetch(`/api/admin/bootstrap?slug=${encodeURIComponent(candidate)}`)
+      .then((res) => (res.ok ? res.json() : { valid: false }))
+      .then((data: AdminBootstrapInfo) => {
+        if (cancelled) return;
+        if (data?.valid) {
+          setAdminRoute({ checked: true, slug: candidate, bootstrap: data });
+        } else {
+          setAdminRoute({ checked: true, slug: null, bootstrap: null });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setAdminRoute({ checked: true, slug: null, bootstrap: null });
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Test Firebase connection and hydrate public catalog from Firestore
+  useEffect(() => {
+    void testConnection();
+    let cancelled = false;
+    Promise.all([fetchPublicProducts(), fetchPublicCategories(), fetchStoreSettings()])
+      .then(([dbProducts, dbCategories, dbSettings]) => {
+        if (cancelled) return;
+        if (dbProducts.length > 0) {
+          setProducts(
+            [...dbProducts].sort((a, b) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999))
+          );
+        }
+        if (dbCategories.length > 0) {
+          setCategories(dbCategories);
+        }
+        if (dbSettings) {
+          setSettings({ ...DEFAULT_STORE_SETTINGS, ...dbSettings });
+        }
+      })
+      .catch(() => {
+        // Keep bundled fallback catalog gracefully
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Persist cart & wishlist only (no PII or orders in localStorage)
   useEffect(() => saveStoredJson(STORAGE_KEYS.wishlist, wishlistIds), [wishlistIds]);
   useEffect(() => saveStoredJson(STORAGE_KEYS.cart, cartItems), [cartItems]);
 
-  // Single-page hash deep-link for shareable product links (#product=<id>)
+  // Deep-link support for ?product=<slug|id> and #product=<slug|id>
   useEffect(() => {
-    const syncFromHash = () => {
+    const syncFromUrl = () => {
+      const params = new URLSearchParams(window.location.search);
+      const qProd = params.get('product');
       const hash = window.location.hash;
-      if (hash.startsWith('#product=')) {
-        const id = decodeURIComponent(hash.replace('#product=', ''));
-        const found = products.find((p) => p.id === id);
-        if (found) setActiveProduct(found);
-      }
+      const key = qProd
+        ? qProd.trim()
+        : hash.startsWith('#product=')
+          ? decodeURIComponent(hash.replace('#product=', '')).trim()
+          : '';
+      if (!key) return;
+      const found = products.find((p) => p.slug === key || p.id === key);
+      if (found) setActiveProduct(found);
     };
-    syncFromHash();
-    window.addEventListener('hashchange', syncFromHash);
-    return () => window.removeEventListener('hashchange', syncFromHash);
+    syncFromUrl();
+    window.addEventListener('hashchange', syncFromUrl);
+    window.addEventListener('popstate', syncFromUrl);
+    return () => {
+      window.removeEventListener('hashchange', syncFromUrl);
+      window.removeEventListener('popstate', syncFromUrl);
+    };
   }, [products]);
+
+  // Dynamic SEO title, OpenGraph, and Product JSON-LD
+  useEffect(() => {
+    const existingScript = document.getElementById('product-jsonld');
+    if (activeProduct) {
+      const pageTitle = `${activeProduct.name} | پرند استایل`;
+      const desc = `${activeProduct.name} — ${activeProduct.categoryLabel}، رنگ ${activeProduct.colorName}. ${activeProduct.description}`.slice(
+        0,
+        160
+      );
+      document.title = pageTitle;
+      setMetaTag('meta[name="description"]', 'content', desc);
+      setMetaTag('meta[property="og:title"]', 'content', pageTitle);
+      setMetaTag('meta[property="og:description"]', 'content', desc);
+      if (activeProduct.image && !activeProduct.image.startsWith('data:')) {
+        setMetaTag('meta[property="og:image"]', 'content', activeProduct.image);
+      }
+
+      const jsonLd = {
+        '@context': 'https://schema.org',
+        '@type': 'Product',
+        name: activeProduct.name,
+        description: activeProduct.description,
+        sku: activeProduct.id,
+        category: activeProduct.categoryLabel,
+        brand: { '@type': 'Brand', name: 'پرند استایل' },
+        offers: {
+          '@type': 'Offer',
+          priceCurrency: 'IRR',
+          price: activeProduct.price * 10,
+          availability: activeProduct.available
+            ? 'https://schema.org/InStock'
+            : 'https://schema.org/OutOfStock',
+        },
+      };
+      const script = existingScript ?? document.createElement('script');
+      script.id = 'product-jsonld';
+      script.setAttribute('type', 'application/ld+json');
+      script.textContent = JSON.stringify(jsonLd);
+      if (!existingScript) document.head.appendChild(script);
+    } else {
+      document.title = DEFAULT_SEO.title;
+      setMetaTag('meta[name="description"]', 'content', DEFAULT_SEO.description);
+      setMetaTag('meta[property="og:title"]', 'content', DEFAULT_SEO.title);
+      setMetaTag('meta[property="og:description"]', 'content', DEFAULT_SEO.description);
+      if (existingScript) existingScript.remove();
+    }
+  }, [activeProduct]);
 
   const openProduct = useCallback((product: Product) => {
     setActiveProduct(product);
     try {
-      window.history.replaceState(null, '', `#product=${encodeURIComponent(product.id)}`);
+      const slugOrId = product.slug || product.id;
+      const url = new URL(window.location.href);
+      url.searchParams.set('product', slugOrId);
+      url.hash = '';
+      window.history.replaceState(null, '', url.pathname + url.search);
     } catch {
       // Ignore history API limits
     }
@@ -149,22 +298,20 @@ export default function App() {
   const closeProduct = useCallback(() => {
     setActiveProduct(null);
     try {
-      if (window.location.hash.startsWith('#product=')) {
-        window.history.replaceState(null, '', window.location.pathname + window.location.search);
-      }
+      const url = new URL(window.location.href);
+      url.searchParams.delete('product');
+      if (url.hash.startsWith('#product=')) url.hash = '';
+      window.history.replaceState(null, '', url.pathname + url.search + url.hash);
     } catch {
       // Ignore
     }
   }, []);
 
-  // Body scroll lock & Escape handler
   const hasOverlay =
     isMenuOpen ||
     isSearchOpen ||
     isCartOpen ||
     isCheckoutOpen ||
-    isAccountOpen ||
-    isAdminOpen ||
     isSupportOpen ||
     Boolean(activeProduct) ||
     Boolean(infoModal);
@@ -177,8 +324,6 @@ export default function App() {
       if (e.key === 'Escape') {
         if (isSupportOpen) setIsSupportOpen(false);
         else if (infoModal) setInfoModal(null);
-        else if (isAdminOpen) setIsAdminOpen(false);
-        else if (isAccountOpen) setIsAccountOpen(false);
         else if (isCheckoutOpen) setIsCheckoutOpen(false);
         else if (activeProduct) closeProduct();
         else if (isCartOpen) setIsCartOpen(false);
@@ -195,8 +340,6 @@ export default function App() {
     hasOverlay,
     isSupportOpen,
     infoModal,
-    isAdminOpen,
-    isAccountOpen,
     isCheckoutOpen,
     activeProduct,
     closeProduct,
@@ -219,7 +362,12 @@ export default function App() {
 
   // Occasional floating support button (not permanently pinned)
   useEffect(() => {
-    if (floatingSupportDismissed || hasOverlay) {
+    if (
+      !flags.showFloatingSupport ||
+      adminRoute.bootstrap?.valid ||
+      floatingSupportDismissed ||
+      hasOverlay
+    ) {
       setShowFloatingSupport(false);
       return;
     }
@@ -255,7 +403,7 @@ export default function App() {
     };
     // Intentionally excludes showFloatingSupport so toggling visibility doesn't reset the cycle
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [floatingSupportDismissed, hasOverlay]);
+  }, [flags.showFloatingSupport, adminRoute.bootstrap?.valid, floatingSupportDismissed, hasOverlay]);
 
   const scrollToSection = useCallback((sectionId: string) => {
     const target = document.getElementById(sectionId);
@@ -287,7 +435,7 @@ export default function App() {
   const handleAddToCart = useCallback(
     (product: Product, size: ProductSize, colorName: string) => {
       const availableQty = product.stock[size] ?? 0;
-      if (availableQty <= 0) {
+      if (!product.available || availableQty <= 0) {
         showToast('این سایز موجود نیست.');
         return;
       }
@@ -353,45 +501,31 @@ export default function App() {
     []
   );
 
-  const handleOrderCreated = useCallback((order: OrderRecord) => {
-    setOrders((prev) => [order, ...prev]);
-    // Decrement purchased stock live
-    setProducts((prev) =>
-      prev.map((p) => {
-        const bought = order.items.filter((i) => i.productId === p.id);
-        if (bought.length === 0) return p;
-        const nextStock = { ...p.stock };
-        for (const item of bought) {
-          nextStock[item.size] = Math.max(0, (nextStock[item.size] ?? 0) - item.quantity);
-        }
-        const totalRemaining = p.sizes.reduce((sum, s) => sum + (nextStock[s] ?? 0), 0);
-        return { ...p, stock: nextStock, available: totalRemaining > 0 };
-      })
-    );
+  const handleOrderCreated = useCallback((_order: OrderRecord) => {
     setCartItems([]);
     setAppliedCode(null);
   }, []);
 
   const handleSubscribeRestock = useCallback(
     (product: Product, size: ProductSize, contact: string) => {
-      const alert: RestockAlert = {
-        id: `alert-${Date.now()}`,
+      submitRestockAlert({
+        id: `alert-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
         productId: product.id,
         productName: product.name,
         size,
         contact,
-        createdAt: new Date().toLocaleDateString('fa-IR'),
-      };
-      setRestockAlerts((prev) => [alert, ...prev]);
-      showToast('درخواست اطلاع‌رسانی موجودی ثبت شد.');
+      })
+        .then(() => showToast('درخواست اطلاع‌رسانی موجودی ثبت شد.'))
+        .catch(() => showToast('ثبت درخواست با خطا مواجه شد. لطفاً دوباره تلاش کنید.'));
     },
     [showToast]
   );
 
   const handleShareProduct = useCallback(
     (product: Product) => {
-      const shareUrl = `${window.location.origin}${window.location.pathname}#product=${encodeURIComponent(
-        product.id
+      const slugOrId = product.slug || product.id;
+      const shareUrl = `${window.location.origin}${window.location.pathname}?product=${encodeURIComponent(
+        slugOrId
       )}`;
       if (navigator.clipboard?.writeText) {
         navigator.clipboard
@@ -415,31 +549,6 @@ export default function App() {
     [showToast]
   );
 
-  // Admin handlers
-  const handleUpdateProductStock = useCallback(
-    (productId: string, size: ProductSize, delta: number) => {
-      setProducts((prev) =>
-        prev.map((p) => {
-          if (p.id !== productId) return p;
-          const nextStock = {
-            ...p.stock,
-            [size]: Math.max(0, (p.stock[size] ?? 0) + delta),
-          };
-          const totalRemaining = p.sizes.reduce((sum, s) => sum + (nextStock[s] ?? 0), 0);
-          return { ...p, stock: nextStock, available: totalRemaining > 0 };
-        })
-      );
-    },
-    []
-  );
-
-  const handleUpdateOrderStatus = useCallback((orderId: string, status: OrderStatus) => {
-    setOrders((prev) =>
-      prev.map((o) => (o.id === orderId ? { ...o, status } : o))
-    );
-    showToast('وضعیت سفارش به‌روزرسانی شد.');
-  }, [showToast]);
-
   const handleSelectCategory = useCallback(
     (category: CategoryId) => {
       setWishlistOnly(false);
@@ -451,6 +560,7 @@ export default function App() {
 
   const handleOpenWishlist = useCallback(() => {
     setSelectedCategory('all');
+    setSelectedColor('all');
     setWishlistOnly(true);
     scrollToSection('collection');
   }, [scrollToSection]);
@@ -460,12 +570,68 @@ export default function App() {
     [cartItems]
   );
 
-  const visibleProducts = useMemo(() => {
-    let list = [...products];
+  // Products scoped to active category or wishlist (before color filter)
+  const scopedProducts = useMemo(() => {
     if (wishlistOnly) {
-      list = list.filter((p) => wishlistIds.includes(p.id));
-    } else if (selectedCategory !== 'all') {
-      list = list.filter((p) => p.category === selectedCategory);
+      return products.filter((p) => wishlistIds.includes(p.id));
+    }
+    if (selectedCategory !== 'all') {
+      return products.filter((p) => p.category === selectedCategory);
+    }
+    return products;
+  }, [products, selectedCategory, wishlistOnly, wishlistIds]);
+
+  // Unique color swatches derived from the catalog so admin-added colors appear automatically
+  const colorFilterOptions = useMemo(() => {
+    const byHex = new Map<string, { hex: string; label: string; count: number }>();
+    const preferredLabels: Record<string, string> = {
+      '#302722': 'اسپرسو',
+      '#DCCABB': 'شامپاینی',
+      '#CDB9A8': 'شنی',
+      '#B9A596': 'تاپ',
+      '#F1E8DE': 'عاجی',
+      '#A99A8B': 'گریژ',
+      '#E9DED2': 'بژ روشن',
+    };
+
+    for (const product of scopedProducts) {
+      const seenInProduct = new Set<string>();
+      for (const c of product.colors ?? []) {
+        const hex = c.hex.trim().toUpperCase();
+        if (!/^#[0-9A-F]{3,8}$/.test(hex) || seenInProduct.has(hex)) continue;
+        seenInProduct.add(hex);
+        const existing = byHex.get(hex);
+        if (existing) {
+          existing.count += 1;
+        } else {
+          byHex.set(hex, {
+            hex,
+            label: preferredLabels[hex] ?? c.name.trim(),
+            count: 1,
+          });
+        }
+      }
+    }
+
+    return Array.from(byHex.values()).sort((a, b) => b.count - a.count);
+  }, [scopedProducts]);
+
+  // Clear selected color if it no longer exists in the active scope
+  useEffect(() => {
+    if (
+      selectedColor !== 'all' &&
+      !colorFilterOptions.some((opt) => opt.hex === selectedColor)
+    ) {
+      setSelectedColor('all');
+    }
+  }, [colorFilterOptions, selectedColor]);
+
+  const visibleProducts = useMemo(() => {
+    let list = [...scopedProducts];
+    if (selectedColor !== 'all') {
+      list = list.filter((p) =>
+        (p.colors ?? []).some((c) => c.hex.trim().toUpperCase() === selectedColor)
+      );
     }
 
     if (sortBy === 'price-asc') {
@@ -474,12 +640,33 @@ export default function App() {
       list.sort((a, b) => b.price - a.price);
     }
     return list;
-  }, [products, selectedCategory, wishlistOnly, wishlistIds, sortBy]);
+  }, [scopedProducts, selectedColor, sortBy]);
+
+  const similarProducts = useMemo(() => {
+    if (!activeProduct) return [];
+    return products
+      .filter((p) => p.id !== activeProduct.id && p.category === activeProduct.category)
+      .slice(0, 4);
+  }, [activeProduct, products]);
+
+  // Render secret admin panel only when backend confirms the unguessable route
+  if (adminRoute.bootstrap?.valid && adminRoute.slug) {
+    return (
+      <AdminConsole
+        slug={adminRoute.slug}
+        bootstrap={adminRoute.bootstrap}
+        onExitToStore={() => {
+          window.history.replaceState(null, '', '/');
+          setAdminRoute({ checked: true, slug: null, bootstrap: null });
+        }}
+      />
+    );
+  }
 
   const activeCategoryLabel =
     selectedCategory === 'all'
       ? null
-      : CATEGORIES.find((c) => c.id === selectedCategory)?.title ?? null;
+      : categories.find((c) => c.id === selectedCategory)?.title ?? null;
 
   const sectionHeading = wishlistOnly
     ? 'علاقه‌مندی‌ها'
@@ -498,12 +685,14 @@ export default function App() {
       <Header
         cartCount={cartCount}
         wishlistCount={wishlistIds.length}
+        showSearch={flags.showSearchButton}
         onOpenMenu={() => setIsMenuOpen(true)}
         onOpenSearch={() => setIsSearchOpen(true)}
         onOpenCart={() => setIsCartOpen(true)}
         onLogoClick={() => {
           setWishlistOnly(false);
           setSelectedCategory('all');
+          setSelectedColor('all');
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
       />
@@ -517,15 +706,19 @@ export default function App() {
           onBrowseAll={() => {
             setWishlistOnly(false);
             setSelectedCategory('all');
+            setSelectedColor('all');
             scrollToSection('collection');
           }}
         />
 
         {/* Categories */}
-        <CategorySection
-          selectedCategory={selectedCategory}
-          onSelectCategory={handleSelectCategory}
-        />
+        {flags.showCategorySection && (
+          <CategorySection
+            categories={categories}
+            selectedCategory={selectedCategory}
+            onSelectCategory={handleSelectCategory}
+          />
+        )}
 
         {/* Single-Page Catalog Grid */}
         <section
@@ -547,37 +740,40 @@ export default function App() {
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
-              <div
-                className="inline-flex items-center gap-1 rounded-full bg-[#E9DED2] p-1"
-                role="group"
-                aria-label="مرتب‌سازی محصولات"
-              >
-                {sortOptions.map((opt) => {
-                  const active = sortBy === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setSortBy(opt.id)}
-                      aria-pressed={active}
-                      className={`whitespace-nowrap shrink-0 rounded-full px-3.5 py-1.5 text-[12px] font-medium transition-colors ${
-                        active
-                          ? 'bg-[#302722] text-[#F1E8DE]'
-                          : 'text-[#51463F] hover:text-[#302722]'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  );
-                })}
-              </div>
+              {flags.showSortBar && (
+                <div
+                  className="inline-flex items-center gap-1 rounded-full bg-[#E9DED2] p-1"
+                  role="group"
+                  aria-label="مرتب‌سازی محصولات"
+                >
+                  {sortOptions.map((opt) => {
+                    const active = sortBy === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setSortBy(opt.id)}
+                        aria-pressed={active}
+                        className={`whitespace-nowrap shrink-0 rounded-full px-3.5 py-1.5 text-[12px] font-medium transition-colors ${
+                          active
+                            ? 'bg-[#302722] text-[#F1E8DE]'
+                            : 'text-[#51463F] hover:text-[#302722]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
 
-              {(wishlistOnly || selectedCategory !== 'all') && (
+              {(wishlistOnly || selectedCategory !== 'all' || selectedColor !== 'all') && (
                 <button
                   type="button"
                   onClick={() => {
                     setWishlistOnly(false);
                     setSelectedCategory('all');
+                    setSelectedColor('all');
                   }}
                   className="whitespace-nowrap shrink-0 text-[13px] font-medium text-[#51463F] underline underline-offset-4 transition-colors hover:text-[#302722]"
                 >
@@ -587,18 +783,71 @@ export default function App() {
             </div>
           </div>
 
+          {/* Color Filter Bar (controlled via AdminConsole feature toggles; OFF by default) */}
+          {flags.showColorFilter && colorFilterOptions.length > 1 && (
+            <div
+              className="mb-6 flex items-center gap-2 overflow-x-auto pb-1 lg:mb-8"
+              role="group"
+              aria-label="فیلتر بر اساس رنگ"
+            >
+              <span className="ml-1 shrink-0 text-[12px] font-medium text-[#51463F]">
+                رنگ:
+              </span>
+              <button
+                type="button"
+                onClick={() => setSelectedColor('all')}
+                aria-pressed={selectedColor === 'all'}
+                className={`min-h-[36px] shrink-0 whitespace-nowrap rounded-full px-3.5 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#302722] ${
+                  selectedColor === 'all'
+                    ? 'bg-[#302722] text-[#F1E8DE]'
+                    : 'border border-[#CDB9A8] bg-[#E9DED2]/60 text-[#51463F] hover:border-[#302722] hover:text-[#302722]'
+                }`}
+              >
+                همه رنگ‌ها
+              </button>
+              {colorFilterOptions.map((opt) => {
+                const active = selectedColor === opt.hex;
+                return (
+                  <button
+                    key={opt.hex}
+                    type="button"
+                    onClick={() => setSelectedColor(active ? 'all' : opt.hex)}
+                    aria-pressed={active}
+                    className={`inline-flex min-h-[36px] shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-3.5 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#302722] ${
+                      active
+                        ? 'bg-[#302722] text-[#F1E8DE]'
+                        : 'border border-[#CDB9A8] bg-[#E9DED2]/60 text-[#302722] hover:border-[#302722]'
+                    }`}
+                  >
+                    <span
+                      className={`h-3.5 w-3.5 shrink-0 rounded-full border ${
+                        active ? 'border-[#F1E8DE]/80' : 'border-[#302722]/25'
+                      }`}
+                      style={{ backgroundColor: opt.hex }}
+                      aria-hidden="true"
+                    />
+                    <span>{opt.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           {visibleProducts.length === 0 ? (
             <div className="rounded-2xl border border-[#DCCABB] bg-[#E9DED2]/55 px-6 py-14 text-center">
               <p className="text-[15px] font-medium text-[#302722]">
-                {wishlistOnly
-                  ? 'هنوز محصولی به علاقه‌مندی‌ها اضافه نکرده‌اید.'
-                  : 'محصولی در این دسته‌بندی یافت نشد.'}
+                {selectedColor !== 'all'
+                  ? 'محصولی با این رنگ یافت نشد.'
+                  : wishlistOnly
+                    ? 'هنوز محصولی به علاقه‌مندی‌ها اضافه نکرده‌اید.'
+                    : 'محصولی در این دسته‌بندی یافت نشد.'}
               </p>
               <button
                 type="button"
                 onClick={() => {
                   setWishlistOnly(false);
                   setSelectedCategory('all');
+                  setSelectedColor('all');
                 }}
                 className="mt-5 min-h-[44px] rounded-full bg-[#302722] px-7 text-[13px] font-medium text-[#F1E8DE] transition-colors hover:bg-[#51463F]"
               >
@@ -612,6 +861,7 @@ export default function App() {
                   key={product.id}
                   product={product}
                   isWishlisted={wishlistIds.includes(product.id)}
+                  showWishlist={flags.showWishlist}
                   onToggleWishlist={handleToggleWishlist}
                   onSelect={openProduct}
                 />
@@ -620,22 +870,25 @@ export default function App() {
           )}
         </section>
 
-        <BrandBenefits onOpenSizeGuide={() => setInfoModal('size-guide')} />
+        {flags.showBenefitsSection && (
+          <BrandBenefits onOpenSizeGuide={() => setInfoModal('size-guide')} />
+        )}
       </main>
 
       <Footer
+        settings={settings}
+        showNewsletter={flags.showNewsletter}
         onOpenInfo={setInfoModal}
         onOpenSupport={() => setIsSupportOpen(true)}
-        onOpenAccount={() => setIsAccountOpen(true)}
-        onOpenAdmin={() => setIsAdminOpen(true)}
         onShowToast={showToast}
       />
 
-      {/* All inline overlays — single-page experience */}
+      {/* All inline public overlays — zero login page, zero admin links */}
       <MenuDrawer
         isOpen={isMenuOpen}
+        categories={categories}
         wishlistCount={wishlistIds.length}
-        account={account}
+        showWishlist={flags.showWishlist}
         onClose={() => setIsMenuOpen(false)}
         onNavigateSection={(id) => {
           setWishlistOnly(false);
@@ -643,9 +896,7 @@ export default function App() {
         }}
         onSelectCategory={handleSelectCategory}
         onOpenWishlist={handleOpenWishlist}
-        onOpenAccount={() => setIsAccountOpen(true)}
         onOpenSupport={() => setIsSupportOpen(true)}
-        onOpenAdmin={() => setIsAdminOpen(true)}
         onOpenInfo={setInfoModal}
       />
 
@@ -661,7 +912,6 @@ export default function App() {
         isOpen={isCartOpen}
         items={cartItems}
         products={products}
-        discountCodes={discountCodes}
         appliedCode={appliedCode}
         onApplyCode={(code) => {
           setAppliedCode(code);
@@ -688,86 +938,26 @@ export default function App() {
         items={cartItems}
         products={products}
         appliedCode={appliedCode}
-        account={account}
-        savedAddresses={addresses}
         onClose={() => setIsCheckoutOpen(false)}
         onOrderCreated={handleOrderCreated}
-        onViewOrders={() => setIsAccountOpen(true)}
-      />
-
-      <AccountModal
-        isOpen={isAccountOpen}
-        account={account}
-        orders={orders}
-        addresses={addresses}
-        restockAlerts={restockAlerts}
-        onClose={() => setIsAccountOpen(false)}
-        onLogin={(acc) => {
-          setAccount(acc);
-          showToast(`خوش آمدید ${acc.fullName}`);
-        }}
-        onLogout={() => {
-          setAccount(null);
-          showToast('از حساب کاربری خارج شدید.');
-        }}
-        onAddAddress={(addr) => {
-          setAddresses((prev) => [addr, ...prev]);
-          showToast('آدرس ذخیره شد.');
-        }}
-        onRemoveAddress={(id) =>
-          setAddresses((prev) => prev.filter((a) => a.id !== id))
-        }
-        onRemoveAlert={(id) =>
-          setRestockAlerts((prev) => prev.filter((a) => a.id !== id))
-        }
-      />
-
-      <AdminModal
-        isOpen={isAdminOpen}
-        products={products}
-        orders={orders}
-        discountCodes={discountCodes}
-        onClose={() => setIsAdminOpen(false)}
-        onAddProduct={(p) => {
-          setProducts((prev) => [p, ...prev]);
-          showToast(`«${p.name}» اضافه شد.`);
-        }}
-        onUpdateProductPrice={(id, price) =>
-          setProducts((prev) =>
-            prev.map((p) => (p.id === id ? { ...p, price } : p))
-          )
-        }
-        onUpdateProductStock={handleUpdateProductStock}
-        onDeleteProduct={(id) => {
-          setProducts((prev) => prev.filter((p) => p.id !== id));
-          showToast('محصول حذف شد.');
-        }}
-        onUpdateOrderStatus={handleUpdateOrderStatus}
-        onAddDiscount={(dc) => {
-          setDiscountCodes((prev) => [dc, ...prev]);
-          showToast(`کد ${dc.code} ایجاد شد.`);
-        }}
-        onToggleDiscount={(code) =>
-          setDiscountCodes((prev) =>
-            prev.map((d) => (d.code === code ? { ...d, active: !d.active } : d))
-          )
-        }
-        onDeleteDiscount={(code) =>
-          setDiscountCodes((prev) => prev.filter((d) => d.code !== code))
-        }
       />
 
       <SupportModal
         isOpen={isSupportOpen}
+        settings={settings}
         onClose={() => setIsSupportOpen(false)}
         onCopy={handleCopySupport}
       />
 
       <ProductQuickView
         product={activeProduct}
+        similarProducts={similarProducts}
+        settings={settings}
         isWishlisted={activeProduct ? wishlistIds.includes(activeProduct.id) : false}
-        defaultContact={account?.phone ?? ''}
+        showWishlist={flags.showWishlist}
+        showSimilarProducts={flags.showSimilarProducts}
         onClose={closeProduct}
+        onSelectProduct={openProduct}
         onToggleWishlist={handleToggleWishlist}
         onAddToCart={handleAddToCart}
         onOpenSizeGuide={() => setInfoModal('size-guide')}
@@ -776,7 +966,11 @@ export default function App() {
         onShareProduct={handleShareProduct}
       />
 
-      <InfoModal type={infoModal} onClose={() => setInfoModal(null)} />
+      <InfoModal
+        type={infoModal}
+        settings={settings}
+        onClose={() => setInfoModal(null)}
+      />
 
       {showFloatingSupport && !hasOverlay && !toast && (
         <div className="animate-fade-slide-up fixed bottom-5 left-4 z-40 flex items-center gap-1 rounded-full border border-[#CDB9A8] bg-[#302722] p-1 text-[#F1E8DE] shadow-lg sm:bottom-6 sm:left-6">
